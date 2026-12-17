@@ -15,6 +15,10 @@ import { ManagePage } from './pages/ManagePage';
 import { ProctorRoomPage } from './pages/ProctorRoomPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SkillTreePage } from './pages/SkillTreePage';
+import { ClassroomsPage } from './features/classroom';
+import { CertificatesPage } from './features/certificate/CertificatesPage';
+import { VerifyCertificatePage } from './features/certificate/VerifyCertificatePage';
+import { ShopPage } from './features/shop/ShopPage';
 import { fetchSystemTelemetry, type SystemTelemetry } from './services/systemApi';
 
 function AppShell() {
@@ -39,7 +43,18 @@ function AppShell() {
   const canManage =
     user?.role === 'INSTRUCTOR' || user?.role === 'PEDAGOGICAL_MANAGER' || user?.role === 'ADMIN';
   const canProctor = canManage || user?.role === 'PROCTOR';
+  const isLearner = user?.role === 'LEARNER';
   const isFocusExamRoute = /^\/exams\/[^/]+\/take$/.test(location.pathname);
+  const isPublicVerifyRoute = /^\/verify\/[^/]+$/.test(location.pathname);
+
+  // Public unauthenticated certificate verification page
+  if (isPublicVerifyRoute) {
+    return (
+      <Routes>
+        <Route path="/verify/:code" element={<VerifyCertificatePage />} />
+      </Routes>
+    );
+  }
 
   if (authLoading) {
     return (
@@ -78,6 +93,9 @@ function AppShell() {
           element={canManage ? <GradingPage /> : <Navigate to="/exams" replace />}
         />
         <Route path="/manage" element={canManage ? <ManagePage /> : <Navigate to="/" replace />} />
+        <Route path="/classrooms" element={<ClassroomsPage />} />
+        <Route path="/certificates" element={<CertificatesPage />} />
+        <Route path="/shop" element={isLearner ? <ShopPage /> : <Navigate to="/" replace />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

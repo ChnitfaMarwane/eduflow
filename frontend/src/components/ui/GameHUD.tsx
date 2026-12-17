@@ -8,12 +8,15 @@ import {
   Gift,
   GitBranch,
   Globe,
+  GraduationCap,
   LayoutDashboard,
   LogOut,
   Settings,
   Shield,
+  ShoppingBag,
   Sparkles,
   Swords,
+  Video,
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -90,6 +93,25 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
       label: isGameSkin ? t('nav.arenaExams') : t('nav.exams'),
       icon: isGameSkin ? Swords : ClipboardCheck,
     },
+    {
+      to: '/classrooms',
+      label: isGameSkin ? t('nav.classroomsGame', 'Live Hall') : t('nav.classrooms', 'Classrooms'),
+      icon: Video,
+    },
+    {
+      to: '/certificates',
+      label: t('nav.certificates', 'Certificates'),
+      icon: GraduationCap,
+    },
+    ...(isLearner
+      ? [
+          {
+            to: '/shop',
+            label: isGameSkin ? t('nav.shopGame', 'Armory Shop') : t('nav.shop', 'Rewards Shop'),
+            icon: ShoppingBag,
+          },
+        ]
+      : []),
     ...(canManage
       ? [
           {

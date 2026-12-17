@@ -47,6 +47,7 @@ public class SecurityConfig {
                                 "/actuator/info",
                                 "/api/v1/system/**",
                                 "/api/v1/auth/**",
+                                "/api/v1/certificates/verify/**",
                                 "/ws/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",

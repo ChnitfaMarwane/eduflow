@@ -75,3 +75,8 @@ eduflow:
     bucket-media: ${S3_BUCKET_MEDIA:eduflow-media}
     bucket-documents: ${S3_BUCKET_DOCUMENTS:eduflow-documents}
     bucket-certificates: ${S3_BUCKET_CERTIFICATES:eduflow-certificates}
+    local-fallback-enabled: ${S3_LOCAL_FALLBACK_ENABLED:true}
+  app:
+    public-url: ${APP_PUBLIC_URL:http://localhost:5173}
+  certificate:
+    signing-secret: ${CERTIFICATE_SIGNING_SECRET:${JWT_SECRET:dev-only-replace-with-at-least-64-byte-base64-secret-key-for-hs256-eduflow}}

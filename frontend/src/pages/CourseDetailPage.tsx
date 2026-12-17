@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { AdventureCourseMap } from '../components/game/AdventureCourseMap';
 import { BossArenaModal } from '../components/game/BossArenaModal';
 import { QuickRecapModal } from '../components/game/QuickRecapModal';
+import { LessonResourceViewer, ResourceUploadDropzone } from '../features/content';
 import { GameCard } from '../components/ui/GameCard';
 import { useAuth } from '../context/AuthContext';
 import { useGamification } from '../context/GamificationContext';
@@ -320,6 +321,15 @@ export function CourseDetailPage() {
         onSaveVideoResume={handleSaveVideoResume}
         onChallengeBoss={handleChallengeBoss}
       />
+
+      {/* Phase 4 Course & Lesson Resources (SeaweedFS S3 + Local Fallback) */}
+      {(user?.role === 'INSTRUCTOR' ||
+        user?.role === 'PEDAGOGICAL_MANAGER' ||
+        user?.role === 'ADMIN') ? (
+        <ResourceUploadDropzone courseId={adventureMap.courseId} />
+      ) : (
+        <LessonResourceViewer courseId={adventureMap.courseId} />
+      )}
 
       {/* Interactive Boss Arena / Classic Module Mastery Check Modal */}
       {activeBattle && (

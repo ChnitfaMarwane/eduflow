@@ -19,6 +19,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { GameWidgetsPanel } from '../components/game/GameWidgetsPanel';
 import { QuickRecapModal } from '../components/game/QuickRecapModal';
+import { LiveClassesWidget } from '../features/classroom';
 import { GameButton } from '../components/ui/GameButton';
 import { GameCard } from '../components/ui/GameCard';
 import { useAuth } from '../context/AuthContext';
@@ -255,6 +256,9 @@ export function DashboardPage() {
 
       {/* Real-Time Global League, 7-Day Rolling Daily Rewards + 1h Active Time Chest & General Daily Quests (LEARNER ONLY) */}
       {isLearner && <GameWidgetsPanel onOpenQuickRecap={() => setShowRecap(true)} />}
+
+      {/* Live & Upcoming Virtual Classrooms */}
+      <LiveClassesWidget />
 
       {/* Access Code Quest Bar */}
       <GameCard variant="quest" className="p-4 sm:p-5">
