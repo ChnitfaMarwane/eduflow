@@ -1,3 +1,4 @@
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -12,6 +13,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { GameButton } from '../components/ui/GameButton';
+import { GameCard } from '../components/ui/GameCard';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { curriculumApi } from '../services/curriculumApi';
 import type { CourseDetail, LessonDetail } from '../types/eduflow';
@@ -20,11 +23,12 @@ import { formatLocalizedGrade } from '../utils/formatters';
 export function CourseDetailPage() {
   const { courseId } = useParams<{ courseId: string }>();
   const { t, i18n } = useTranslation();
-  const { isGameMode } = useThemeMode();
+  const { isGameSkin } = useThemeMode();
 
   const [detail, setDetail] = useState<CourseDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
+  const [celebratingLessonId, setCelebratingLessonId] = useState<string | null>(null);
 
   const loadDetail = useCallback(async () => {
     if (!courseId) return;
@@ -63,63 +67,72 @@ export function CourseDetailPage() {
       videoResumePositionSeconds: lesson.videoDurationSeconds,
       scorePercentage: 85,
     });
-    setToast(t('courseDetail.progressSavedToast'));
+    setCelebratingLessonId(lesson.id);
+    setToast(t('courseDetail.xpClaimedToast'));
+    window.setTimeout(() => setCelebratingLessonId(null), 1600);
     await loadDetail();
   };
 
   if (loading || !detail) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
-        <div className="h-48 animate-pulse rounded-2xl bg-slate-800/40" />
+        <div className="h-48 animate-pulse rounded-3xl bg-slate-200/70" />
       </main>
     );
   }
 
   const { course, modules } = detail;
+  const totalStages = Math.max(1, course.totalLessons);
+  const currentStage = Math.min(totalStages, course.completedLessons + 1);
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 sm:px-6">
+    <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1.5 text-xs font-bold hover:underline"
-        >
+        <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:underline">
           <ArrowLeft className="h-4 w-4" />
           <span>{t('courseDetail.backToDashboard')}</span>
         </Link>
         <Link
           to="/skill-tree"
-          className="inline-flex items-center gap-1.5 text-xs font-bold text-indigo-400 hover:underline"
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0056D2] hover:underline"
         >
           <GitBranch className="h-4 w-4" />
           <span>{t('courseDetail.backToSkillTree')}</span>
         </Link>
       </div>
 
-      {/* Course Banner */}
-      <section className={isGameMode ? 'game-card p-6' : 'academic-card p-6'}>
-        <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-          <span className="font-mono text-indigo-400">{course.code}</span>
-          <span className="inline-flex items-center gap-1 rounded bg-cyan-500/20 px-2 py-0.5 text-[11px] uppercase text-cyan-300">
-            <Languages className="h-3 w-3" />
-            {t('dashboard.courseLanguage', { lang: course.language.toUpperCase() })}
-          </span>
-          <span className="rounded bg-slate-800 px-2 py-0.5 text-[11px] text-slate-200">
-            {course.gamificationConfig.enabled
-              ? t('dashboard.gameEnabled')
-              : t('dashboard.simpleAcademic')}
+      {/* Top Stage Progress Chrome + Course Banner */}
+      <GameCard variant="quest" className="p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+            <span className="rounded-lg bg-[#EFF6FF] px-2.5 py-0.5 font-mono text-[#0056D2]">
+              {course.code}
+            </span>
+            <span className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[11px] uppercase text-slate-700">
+              <Languages className="h-3 w-3" />
+              {t('dashboard.courseLanguage', { lang: course.language.toUpperCase() })}
+            </span>
+          </div>
+
+          <span
+            className={
+              isGameSkin
+                ? 'inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-amber-100 px-3 py-1 font-display text-xs font-bold text-amber-900'
+                : 'inline-flex items-center gap-1.5 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs font-semibold text-slate-700'
+            }
+          >
+            <Sparkles className="h-3.5 w-3.5 text-amber-500" />
+            {t('courseDetail.stageProgress', { current: currentStage, total: totalStages })}
           </span>
         </div>
 
-        <h1 className="mt-2 text-2xl font-black">{course.title}</h1>
-        {course.description && (
-          <p className={isGameMode ? 'mt-2 text-sm text-slate-300' : 'mt-2 text-sm text-slate-800'}>
-            {course.description}
-          </p>
-        )}
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">{course.title}</h1>
+          {course.description && <p className="mt-1.5 text-sm text-slate-600">{course.description}</p>}
+        </div>
 
-        <div className="mt-4">
-          <div className="mb-1 flex justify-between text-xs font-bold">
+        <div>
+          <div className="mb-1.5 flex justify-between text-xs font-bold text-slate-600">
             <span>
               {t('dashboard.lessonsProgress', {
                 done: course.completedLessons,
@@ -127,71 +140,88 @@ export function CourseDetailPage() {
                 pct: course.progressPercentage,
               })}
             </span>
+            <span className="text-amber-600">+50 XP / stage</span>
           </div>
-          <div className={isGameMode ? 'h-2 w-full overflow-hidden rounded-full bg-slate-800' : 'h-2.5 w-full overflow-hidden rounded border border-slate-900 bg-slate-100'}>
+          <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
             <div
               style={{ width: `${course.progressPercentage}%` }}
-              className={isGameMode ? 'h-full bg-gradient-to-r from-indigo-500 to-emerald-400' : 'h-full bg-slate-900'}
+              className={
+                isGameSkin
+                  ? 'h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 to-sky-500 transition-all duration-500'
+                  : 'h-full rounded-full bg-[#0056D2] transition-all duration-300'
+              }
             />
           </div>
         </div>
-      </section>
+      </GameCard>
 
       {toast && (
         <div
           role="status"
-          className={
-            isGameMode
-              ? 'rounded-xl border border-emerald-500/40 bg-emerald-500/15 px-4 py-3 text-xs font-bold text-emerald-200'
-              : 'rounded-lg border-2 border-emerald-900 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-950'
-          }
+          className="rounded-2xl border border-emerald-300 bg-emerald-50 px-4 py-3 text-xs font-bold text-emerald-800"
         >
           {toast}
         </div>
       )}
 
-      {/* Modules & Lessons */}
+      {/* Modules & Legible Framed Lesson Scrolls */}
       <section className="space-y-5">
-        <h2 className="text-lg font-extrabold">{t('courseDetail.modulesTitle')}</h2>
+        <h2 className="text-lg font-bold">{t('courseDetail.modulesTitle')}</h2>
 
         {modules.map((mod) => (
-          <div key={mod.id} className={isGameMode ? 'game-card p-6 space-y-4' : 'academic-card p-6 space-y-4'}>
+          <GameCard key={mod.id} variant="parchment" className="p-6 space-y-4">
             <div>
-              <h3 className="text-base font-extrabold">{mod.title}</h3>
-              {mod.description && (
-                <p className="mt-1 text-xs opacity-75">{mod.description}</p>
-              )}
+              <h3 className="text-base font-bold text-slate-900">{mod.title}</h3>
+              {mod.description && <p className="mt-1 text-xs text-slate-600">{mod.description}</p>}
             </div>
 
             <div className="space-y-4">
-              {mod.lessons.map((lesson) => {
+              {mod.lessons.map((lesson, idx) => {
                 const locked = !lesson.prerequisiteStatus.satisfied;
                 const done = lesson.progress.status === 'COMPLETED';
                 const mins = Math.floor(lesson.progress.cumulativeActiveSeconds / 60);
                 const secs = lesson.progress.cumulativeActiveSeconds % 60;
+                const isCelebrating = celebratingLessonId === lesson.id;
 
                 return (
                   <article
                     key={lesson.id}
-                    className={
-                      isGameMode
-                        ? 'rounded-2xl border border-slate-800 bg-slate-950/70 p-4 space-y-3'
-                        : 'rounded-xl border-2 border-slate-900 bg-slate-50 p-4 space-y-3'
-                    }
+                    className={`relative overflow-hidden p-5 space-y-3.5 ${
+                      isGameSkin
+                        ? 'rounded-2xl border-2 border-amber-200/80 bg-white shadow-sm'
+                        : 'rounded-xl border border-[#E2E8F0] bg-[#F8FAFC]'
+                    }`}
                   >
+                    {/* Sparkle Celebration Overlay */}
+                    <AnimatePresence>
+                      {isCelebrating && (
+                        <motion.div
+                          initial={{ opacity: 0, scale: 0.8 }}
+                          animate={{ opacity: 1, scale: 1 }}
+                          exit={{ opacity: 0, y: -16 }}
+                          className="pointer-events-none absolute right-4 top-3 z-20 inline-flex items-center gap-1.5 rounded-full bg-amber-400 px-3 py-1 font-display text-xs font-bold text-amber-950 shadow-lg"
+                        >
+                          <Sparkles className="h-4 w-4" />
+                          +50 XP!
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
                     <div className="flex flex-wrap items-start justify-between gap-3">
                       <div>
                         <div className="flex items-center gap-2">
                           {done ? (
-                            <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                            <CheckCircle2 className="h-5 w-5 text-emerald-500" />
                           ) : locked ? (
-                            <Lock className="h-4 w-4 text-amber-400" />
+                            <Lock className="h-4 w-4 text-amber-500" />
                           ) : (
-                            <Play className="h-4 w-4 text-indigo-400" />
+                            <Play className="h-4 w-4 text-[#0056D2]" />
                           )}
-                          <h4 className="text-sm font-extrabold">{lesson.title}</h4>
+                          <h4 className="text-sm font-bold text-slate-900">
+                            {idx + 1}. {lesson.title}
+                          </h4>
                         </div>
-                        <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] font-semibold opacity-75">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-3 text-[11px] font-semibold text-slate-500">
                           <span>{t('courseDetail.lessonType', { type: lesson.lessonType })}</span>
                           <span className="inline-flex items-center gap-1">
                             <Clock className="h-3 w-3" />
@@ -219,83 +249,86 @@ export function CourseDetailPage() {
                         </div>
                       </div>
 
-                      <span
-                        className={
-                          done
-                            ? 'rounded-full bg-emerald-500/20 px-2.5 py-0.5 text-[11px] font-bold text-emerald-300'
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800">
+                          <Sparkles className="h-3 w-3" />
+                          +50 XP
+                        </span>
+                        <span
+                          className={
+                            done
+                              ? 'rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800'
+                              : lesson.progress.status === 'IN_PROGRESS'
+                                ? 'rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-bold text-amber-800'
+                                : 'rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-bold text-slate-600'
+                          }
+                        >
+                          {done
+                            ? t('courseDetail.completedBadge')
                             : lesson.progress.status === 'IN_PROGRESS'
-                              ? 'rounded-full bg-amber-500/20 px-2.5 py-0.5 text-[11px] font-bold text-amber-300'
-                              : 'rounded-full bg-slate-800 px-2.5 py-0.5 text-[11px] font-bold text-slate-400'
-                        }
-                      >
-                        {done
-                          ? t('courseDetail.completedBadge')
-                          : lesson.progress.status === 'IN_PROGRESS'
-                            ? t('courseDetail.inProgressBadge')
-                            : t('courseDetail.notStartedBadge')}
-                      </span>
+                              ? t('courseDetail.inProgressBadge')
+                              : t('courseDetail.notStartedBadge')}
+                        </span>
+                      </div>
                     </div>
 
-                    <p className="whitespace-pre-line text-xs opacity-90">{lesson.contentMarkdown}</p>
+                    {/* Clean Legible Lesson Content Canvas */}
+                    <div className="rounded-xl border border-slate-200/80 bg-white p-4 text-sm leading-relaxed text-slate-800 whitespace-pre-line">
+                      {lesson.contentMarkdown}
+                    </div>
 
-                    {/* 3 Key Takeaways (authored in course language) */}
+                    {/* 3 Key Takeaways */}
                     {lesson.keyTakeaways.length > 0 && (
-                      <div
-                        className={
-                          isGameMode
-                            ? 'rounded-xl border border-indigo-500/30 bg-indigo-500/10 p-3'
-                            : 'rounded-lg border border-slate-900 bg-white p-3'
-                        }
-                      >
-                        <div className="mb-1.5 flex items-center gap-1.5 text-xs font-extrabold">
-                          <Lightbulb className="h-3.5 w-3.5 text-amber-400" />
+                      <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-3.5">
+                        <div className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-sky-900">
+                          <Lightbulb className="h-4 w-4 text-amber-500" />
                           <span>{t('courseDetail.keyTakeawaysTitle')}</span>
                         </div>
-                        <ul className="list-disc space-y-1 pl-5 text-xs">
-                          {lesson.keyTakeaways.map((item, i) => (
-                            <li key={i}>{item}</li>
+                        <ul className="list-disc space-y-1 pl-5 text-xs text-slate-700">
+                          {lesson.keyTakeaways.map((tip, i) => (
+                            <li key={i}>{tip}</li>
                           ))}
                         </ul>
                       </div>
                     )}
 
-                    {/* Controls */}
+                    {/* Action Buttons */}
                     {locked ? (
-                      <p className="text-xs font-bold text-amber-400">
+                      <p className="text-xs font-semibold text-amber-700">
                         {t('courseDetail.lockedNotice')}
                       </p>
                     ) : (
-                      <div className="flex flex-wrap items-center gap-2 pt-1">
-                        <button
+                      <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                        {lesson.videoDurationSeconds > 0 && (
+                          <GameButton
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => void handleSaveVideoResume(lesson)}
+                          >
+                            {t('courseDetail.saveProgressButton')}
+                          </GameButton>
+                        )}
+                        <GameButton
                           type="button"
-                          onClick={() => void handleSaveVideoResume(lesson)}
-                          className={
-                            isGameMode
-                              ? 'rounded-xl border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-200 hover:border-indigo-400'
-                              : 'rounded-lg border-2 border-slate-900 bg-white px-3 py-1.5 text-xs font-bold text-slate-900 hover:bg-slate-100'
-                          }
-                        >
-                          {t('courseDetail.saveProgressButton')}
-                        </button>
-                        <button
-                          type="button"
+                          variant="play"
+                          size="sm"
                           onClick={() => void handleCompleteLesson(lesson)}
-                          className={
-                            isGameMode
-                              ? 'inline-flex items-center gap-1 rounded-xl bg-emerald-500 px-3.5 py-1.5 text-xs font-extrabold text-slate-950 hover:bg-emerald-400'
-                              : 'inline-flex items-center gap-1 rounded-lg border-2 border-slate-900 bg-slate-900 px-3.5 py-1.5 text-xs font-extrabold text-white hover:bg-slate-800'
-                          }
                         >
                           <Sparkles className="h-3.5 w-3.5" />
-                          <span>{t('courseDetail.completeLessonButton')}</span>
-                        </button>
+                          <span>
+                            {isGameSkin
+                              ? t('courseDetail.completeStageXpButton')
+                              : t('courseDetail.completeLessonButton')}
+                          </span>
+                        </GameButton>
                       </div>
                     )}
                   </article>
                 );
               })}
             </div>
-          </div>
+          </GameCard>
         ))}
       </section>
     </main>

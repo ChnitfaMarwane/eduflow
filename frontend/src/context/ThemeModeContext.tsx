@@ -1,22 +1,22 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 
-export type UiMode = 'game' | 'academic';
+export type UiSkin = 'GAME' | 'CLASSIC';
 
-const THEME_STORAGE_KEY = 'eduflow_ui_mode';
+export const UI_SKIN_STORAGE_KEY = 'eduflow_ui_skin';
 
 interface ThemeModeContextValue {
-  mode: UiMode;
+  uiSkin: UiSkin;
+  isGameSkin: boolean;
+  /** Alias kept for backwards compatibility across existing modules */
   isGameMode: boolean;
-  toggleMode: () => void;
-  setMode: (mode: UiMode) => void;
+  setUiSkin: (skin: UiSkin) => void;
+  toggleUiSkin: () => void;
 }
 
 const ThemeModeContext = createContext<ThemeModeContextValue | undefined>(undefined);
 
 function getSafeStorage(): Storage | null {
-  if (typeof window === 'undefined') {
-    return null;
-  }
+  if (typeof window === 'undefined') return null;
   try {
     if (window.localStorage && typeof window.localStorage.getItem === 'function') {
       return window.localStorage;
@@ -27,37 +27,39 @@ function getSafeStorage(): Storage | null {
   return null;
 }
 
-function readInitialMode(): UiMode {
+function readInitialSkin(): UiSkin {
   const storage = getSafeStorage();
-  if (!storage) {
-    return 'game';
-  }
-  const saved = storage.getItem(THEME_STORAGE_KEY);
-  return saved === 'academic' ? 'academic' : 'game';
+  if (!storage) return 'GAME';
+  const saved = storage.getItem(UI_SKIN_STORAGE_KEY);
+  return saved === 'CLASSIC' ? 'CLASSIC' : 'GAME';
 }
 
 export function ThemeModeProvider({ children }: { children: ReactNode }) {
-  const [mode, setModeState] = useState<UiMode>(readInitialMode);
+  const [uiSkin, setUiSkinState] = useState<UiSkin>(readInitialSkin);
 
   useEffect(() => {
-    document.body.classList.remove('mode-game', 'mode-academic');
-    document.body.classList.add(mode === 'game' ? 'mode-game' : 'mode-academic');
+    const attrValue = uiSkin === 'GAME' ? 'game' : 'classic';
+    document.documentElement.setAttribute('data-ui-skin', attrValue);
+    document.body.classList.remove('skin-game', 'skin-classic');
+    document.body.classList.add(uiSkin === 'GAME' ? 'skin-game' : 'skin-classic');
+
     const storage = getSafeStorage();
     if (storage) {
-      storage.setItem(THEME_STORAGE_KEY, mode);
+      storage.setItem(UI_SKIN_STORAGE_KEY, uiSkin);
     }
-  }, [mode]);
+  }, [uiSkin]);
 
-  const setMode = (next: UiMode) => setModeState(next);
-  const toggleMode = () => setModeState((prev) => (prev === 'game' ? 'academic' : 'game'));
+  const setUiSkin = (next: UiSkin) => setUiSkinState(next);
+  const toggleUiSkin = () => setUiSkinState((prev) => (prev === 'GAME' ? 'CLASSIC' : 'GAME'));
 
   return (
     <ThemeModeContext.Provider
       value={{
-        mode,
-        isGameMode: mode === 'game',
-        toggleMode,
-        setMode,
+        uiSkin,
+        isGameSkin: uiSkin === 'GAME',
+        isGameMode: uiSkin === 'GAME',
+        setUiSkin,
+        toggleUiSkin,
       }}
     >
       {children}

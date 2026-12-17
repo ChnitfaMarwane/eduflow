@@ -4,23 +4,26 @@ export default {
   theme: {
     extend: {
       fontFamily: {
+        display: ['Fredoka', 'Nunito', 'system-ui', 'sans-serif'],
+        game: ['Nunito', 'system-ui', '-apple-system', 'sans-serif'],
         sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
         mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
       },
       colors: {
-        brand: {
-          50: '#eef2ff',
-          100: '#e0e7ff',
-          400: '#818cf8',
-          500: '#6366f1',
-          600: '#4f46e5',
-          700: '#4338ca',
+        lms: {
+          canvas: '#F5F7FA',
+          card: '#FFFFFF',
+          border: '#E2E8F0',
+          blue: '#0056D2',
+          blueDark: '#0041A3',
         },
-        quest: {
-          emerald: '#10b981',
-          amber: '#f59e0b',
-          rose: '#f43f5e',
-          cyan: '#06b6d4',
+        adventure: {
+          sky: '#EBF5FF',
+          parchment: '#FFFDF7',
+          emerald: '#10B981',
+          gold: '#F59E0B',
+          royal: '#2563EB',
+          guild: '#7C3AED',
         },
       },
     },

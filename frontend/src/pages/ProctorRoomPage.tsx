@@ -119,12 +119,10 @@ export function ProctorRoomPage() {
   };
 
   const cardClass = isGameMode
-    ? 'rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-xl'
-    : 'rounded-xl border-2 border-slate-900 bg-white p-5';
+    ? 'rounded-3xl border-2 border-sky-200/90 bg-[#FFFDF8] p-5 shadow-[0_5px_0_rgba(148,163,184,0.32)]'
+    : 'rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm';
 
-  const inputClass = isGameMode
-    ? 'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none'
-    : 'w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-xs text-slate-950';
+  const inputClass = 'skin-input';
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -366,14 +364,14 @@ export function ProctorRoomPage() {
             {snapshot?.recentIncidents.map((inc) => (
               <div
                 key={inc.id}
-                className="flex items-start justify-between gap-2 rounded-xl border border-slate-800/60 bg-slate-950/40 p-2.5 text-xs"
+                className="flex items-start justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-xs"
               >
                 <div>
-                  <span className="font-bold">{inc.learnerName}</span>{' '}
-                  <span className="rounded bg-slate-800 px-1.5 py-0.5 font-mono text-[10px]">
+                  <span className="font-bold text-slate-900">{inc.learnerName}</span>{' '}
+                  <span className="rounded bg-slate-200 px-1.5 py-0.5 font-mono text-[10px] text-slate-800">
                     {inc.incidentType}
                   </span>
-                  {inc.details && <p className="mt-1 opacity-75">{inc.details}</p>}
+                  {inc.details && <p className="mt-1 text-slate-600">{inc.details}</p>}
                 </div>
                 <span
                   className={

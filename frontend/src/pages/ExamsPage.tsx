@@ -12,6 +12,8 @@ import {
   ShieldAlert,
   ShieldCheck,
 } from 'lucide-react';
+import { GameButton } from '../components/ui/GameButton';
+import { GameCard } from '../components/ui/GameCard';
 import { useAuth } from '../context/AuthContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { curriculumApi } from '../services/curriculumApi';
@@ -210,12 +212,10 @@ export function ExamsPage() {
   };
 
   const cardClass = isGameMode
-    ? 'rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-xl'
-    : 'rounded-xl border-2 border-slate-900 bg-white p-5';
+    ? 'rounded-3xl border-2 border-sky-200/90 bg-[#FFFDF8] p-5 shadow-[0_5px_0_rgba(148,163,184,0.32)]'
+    : 'rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm';
 
-  const inputClass = isGameMode
-    ? 'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-white focus:border-indigo-400 focus:outline-none'
-    : 'w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-sm text-slate-950 focus:outline-none';
+  const inputClass = 'skin-input';
 
   return (
     <main className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6 lg:px-8">
@@ -227,51 +227,34 @@ export function ExamsPage() {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          <GameButton
             type="button"
+            variant={activeTab === 'exams' ? 'nav' : 'ghost'}
+            size="sm"
             onClick={() => setActiveTab('exams')}
-            className={
-              activeTab === 'exams'
-                ? 'rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white'
-                : isGameMode
-                  ? 'rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300'
-                  : 'rounded-lg border-2 border-slate-900 bg-slate-100 px-4 py-2 text-xs font-bold text-slate-900'
-            }
           >
             {t('exams.tabCatalog')} ({exams.length})
-          </button>
+          </GameButton>
 
           {canAuthor && (
             <>
-              <button
+              <GameButton
                 type="button"
+                variant={activeTab === 'bank' ? 'nav' : 'ghost'}
+                size="sm"
                 onClick={() => setActiveTab('bank')}
-                className={
-                  activeTab === 'bank'
-                    ? 'rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white'
-                    : isGameMode
-                      ? 'rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300'
-                      : 'rounded-lg border-2 border-slate-900 bg-slate-100 px-4 py-2 text-xs font-bold text-slate-900'
-                }
               >
                 {t('exams.tabQuestionBank')}
-              </button>
-              <button
+              </GameButton>
+              <GameButton
                 type="button"
+                variant={activeTab === 'create' ? 'guild' : 'ghost'}
+                size="sm"
                 onClick={() => setActiveTab('create')}
-                className={
-                  activeTab === 'create'
-                    ? 'rounded-xl bg-indigo-600 px-4 py-2 text-xs font-bold text-white'
-                    : isGameMode
-                      ? 'rounded-xl border border-slate-700 bg-slate-900 px-4 py-2 text-xs font-semibold text-slate-300'
-                      : 'rounded-lg border-2 border-slate-900 bg-slate-100 px-4 py-2 text-xs font-bold text-slate-900'
-                }
               >
-                <span className="inline-flex items-center gap-1.5">
-                  <PlusCircle className="h-3.5 w-3.5" />
-                  {t('exams.tabCreateExam')}
-                </span>
-              </button>
+                <PlusCircle className="h-3.5 w-3.5" />
+                {t('exams.tabCreateExam')}
+              </GameButton>
             </>
           )}
         </div>
@@ -376,38 +359,35 @@ export function ExamsPage() {
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex flex-wrap items-center gap-2 border-t border-slate-800/40 pt-3">
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
                   {exam.windowOpen && exam.prerequisitesSatisfied && (
-                    <Link
-                      to={`/exams/${exam.id}/take`}
-                      className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-500"
-                    >
-                      <PlayCircle className="h-4 w-4" />
-                      {exam.myAttemptStatus === 'IN_PROGRESS'
-                        ? t('exams.resumeExam')
-                        : exam.myAttemptStatus
-                          ? t('exams.viewSubmission')
-                          : t('exams.startExam')}
+                    <Link to={`/exams/${exam.id}/take`}>
+                      <GameButton variant="play" size="sm">
+                        <PlayCircle className="h-4 w-4" />
+                        {exam.myAttemptStatus === 'IN_PROGRESS'
+                          ? t('exams.resumeExam')
+                          : exam.myAttemptStatus
+                            ? t('exams.viewSubmission')
+                            : t('exams.startExam')}
+                      </GameButton>
                     </Link>
                   )}
 
                   {canProctor && (
-                    <Link
-                      to={`/exams/${exam.id}/proctor`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/50 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-400 hover:bg-amber-500/20"
-                    >
-                      <Radar className="h-4 w-4" />
-                      {t('exams.openProctorRoom')}
+                    <Link to={`/exams/${exam.id}/proctor`}>
+                      <GameButton variant="reward" size="sm">
+                        <Radar className="h-4 w-4" />
+                        {t('exams.openProctorRoom')}
+                      </GameButton>
                     </Link>
                   )}
 
                   {canAuthor && (
-                    <Link
-                      to={`/exams/${exam.id}/grading`}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-400 hover:bg-emerald-500/20"
-                    >
-                      <ShieldCheck className="h-4 w-4" />
-                      {t('exams.openGrading')}
+                    <Link to={`/exams/${exam.id}/grading`}>
+                      <GameButton variant="ghost" size="sm">
+                        <ShieldCheck className="h-4 w-4" />
+                        {t('exams.openGrading')}
+                      </GameButton>
                     </Link>
                   )}
                 </div>
@@ -559,18 +539,18 @@ export function ExamsPage() {
             </div>
             <div className="space-y-2.5">
               {questions.map((q) => (
-                <div
+                <GameCard
                   key={q.id}
-                  className="rounded-xl border border-slate-800/50 bg-slate-950/30 p-3 text-xs"
+                  className="p-3.5 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-indigo-400">
+                    <span className="font-bold text-[#0056D2]">
                       [{q.difficulty}] {q.questionType} · {q.topic}
                     </span>
-                    <span className="font-semibold">{q.points} pts</span>
+                    <span className="font-semibold text-slate-700">{q.points} pts</span>
                   </div>
-                  <p className="mt-1.5 text-sm">{q.prompt}</p>
-                </div>
+                  <p className="mt-1.5 text-sm text-slate-800">{q.prompt}</p>
+                </GameCard>
               ))}
               {questions.length === 0 && (
                 <p className="text-xs opacity-70">{t('exams.emptyBank')}</p>

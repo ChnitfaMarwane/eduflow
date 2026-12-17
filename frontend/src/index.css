@@ -2,24 +2,88 @@
 @tailwind components;
 @tailwind utilities;
 
+:root,
+[data-ui-skin='game'] {
+  --ef-bg: #edf6ff;
+  --ef-bg-accent: radial-gradient(circle at 12% 10%, #dbeafe 0%, transparent 45%),
+    radial-gradient(circle at 88% 8%, #fef3c7 0%, transparent 40%),
+    linear-gradient(180deg, #e8f4ff 0%, #f5f9ff 55%, #eef9f2 100%);
+  --ef-surface: #fffdf7;
+  --ef-surface-muted: #f3f7fc;
+  --ef-border: #bfd6f2;
+  --ef-text: #16243b;
+  --ef-text-muted: #4b607c;
+  --ef-primary: #0ea5e9;
+  --ef-font-display: 'Fredoka', 'Nunito', system-ui, sans-serif;
+  --ef-font-body: 'Nunito', system-ui, sans-serif;
+}
+
+[data-ui-skin='classic'] {
+  --ef-bg: #f5f7fa;
+  --ef-bg-accent: none;
+  --ef-surface: #ffffff;
+  --ef-surface-muted: #f8fafc;
+  --ef-border: #e2e8f0;
+  --ef-text: #0f172a;
+  --ef-text-muted: #475569;
+  --ef-primary: #0056d2;
+  --ef-font-display: 'Inter', system-ui, sans-serif;
+  --ef-font-body: 'Inter', system-ui, sans-serif;
+}
+
 @layer base {
   html {
     direction: ltr;
   }
 
-  body.mode-game {
-    @apply bg-slate-950 text-slate-100;
+  body {
+    background-color: var(--ef-bg);
+    background-image: var(--ef-bg-accent);
+    background-attachment: fixed;
+    color: var(--ef-text);
+    font-family: var(--ef-font-body);
+    min-height: 100vh;
   }
 
-  body.mode-academic {
-    @apply bg-white text-slate-950;
+  h1,
+  h2,
+  h3 {
+    font-family: var(--ef-font-display);
   }
 }
 
-.game-card {
-  @apply rounded-2xl border border-slate-800/80 bg-slate-900/80 shadow-xl shadow-indigo-950/30 backdrop-blur-md;
+.skin-input {
+  width: 100%;
+  background-color: var(--ef-surface);
+  color: var(--ef-text);
+  border: 2px solid var(--ef-border);
+  border-radius: 0.875rem;
+  padding: 0.6rem 0.85rem;
+  font-size: 0.875rem;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 
-.academic-card {
-  @apply rounded-xl border-2 border-slate-900 bg-white shadow-sm;
+.skin-input:focus {
+  outline: none;
+  border-color: var(--ef-primary);
+  box-shadow: 0 0 0 3px rgba(0, 86, 210, 0.14);
+}
+
+[data-ui-skin='classic'] .skin-input {
+  border-width: 1px;
+  border-radius: 0.5rem;
+}
+
+@keyframes floatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 4.5s ease-in-out infinite;
 }

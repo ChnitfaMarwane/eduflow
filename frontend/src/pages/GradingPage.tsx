@@ -147,12 +147,10 @@ export function GradingPage() {
   };
 
   const cardClass = isGameMode
-    ? 'rounded-2xl border border-slate-800 bg-slate-900/80 p-5 shadow-xl'
-    : 'rounded-xl border-2 border-slate-900 bg-white p-5';
+    ? 'rounded-3xl border-2 border-sky-200/90 bg-[#FFFDF8] p-5 shadow-[0_5px_0_rgba(148,163,184,0.32)]'
+    : 'rounded-xl border border-[#E2E8F0] bg-white p-5 shadow-sm';
 
-  const inputClass = isGameMode
-    ? 'w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-white focus:border-indigo-400 focus:outline-none'
-    : 'w-full rounded-lg border-2 border-slate-900 bg-white px-3 py-2 text-xs text-slate-950';
+  const inputClass = 'skin-input';
 
   const gradesPublished = exam?.gradesPublished ?? false;
 
@@ -257,7 +255,7 @@ export function GradingPage() {
                       {r.reviews.map((rev) => (
                         <span
                           key={rev.id}
-                          className="rounded-lg border border-slate-700 bg-slate-950/60 px-2 py-0.5 text-[11px]"
+                          className="rounded-lg border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] text-slate-800"
                         >
                           {rev.slot}: <strong>{rev.awardedScore}</strong>
                         </span>
