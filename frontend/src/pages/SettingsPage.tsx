@@ -2,13 +2,15 @@ import { Award, Check, Globe, Palette, ShieldCheck, Sparkles } from 'lucide-reac
 import { useTranslation } from 'react-i18next';
 import { GameCard } from '../components/ui/GameCard';
 import { useAuth } from '../context/AuthContext';
+import { useGamification } from '../context/GamificationContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SupportedLanguage } from '../i18n/i18n';
 
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const { user, syncLanguagePreference } = useAuth();
-  const { uiSkin, isGameSkin, setUiSkin } = useThemeMode();
+  const { syncUiSkinPreference } = useGamification();
+  const { uiSkin, isGameSkin } = useThemeMode();
 
   const currentLang: SupportedLanguage = i18n.language === 'fr' ? 'fr' : 'en';
 
@@ -36,7 +38,7 @@ export function SettingsPage() {
             role="switch"
             aria-checked={isGameSkin}
             data-testid="game-ui-style-toggle"
-            onClick={() => setUiSkin(isGameSkin ? 'CLASSIC' : 'GAME')}
+            onClick={() => void syncUiSkinPreference(isGameSkin ? 'CLASSIC' : 'GAME')}
             className={`relative inline-flex h-8 w-16 shrink-0 cursor-pointer items-center rounded-full border-2 transition-colors ${
               isGameSkin
                 ? 'border-emerald-600 bg-emerald-500'
@@ -56,7 +58,7 @@ export function SettingsPage() {
         <div className="grid gap-3 sm:grid-cols-2">
           <button
             type="button"
-            onClick={() => setUiSkin('GAME')}
+            onClick={() => void syncUiSkinPreference('GAME')}
             className={`rounded-2xl border-2 p-4 text-left transition ${
               uiSkin === 'GAME'
                 ? 'border-emerald-500 bg-emerald-50/70'
@@ -75,7 +77,7 @@ export function SettingsPage() {
 
           <button
             type="button"
-            onClick={() => setUiSkin('CLASSIC')}
+            onClick={() => void syncUiSkinPreference('CLASSIC')}
             className={`rounded-2xl border-2 p-4 text-left transition ${
               uiSkin === 'CLASSIC'
                 ? 'border-[#0056D2] bg-[#EFF6FF]'

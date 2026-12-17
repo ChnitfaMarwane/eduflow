@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { useTranslation } from 'react-i18next';
 import { GameHUD } from './components/ui/GameHUD';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { GamificationProvider } from './context/GamificationContext';
 import { ThemeModeProvider } from './context/ThemeModeContext';
 import { CourseDetailPage } from './pages/CourseDetailPage';
 import { DashboardPage } from './pages/DashboardPage';
@@ -88,9 +89,11 @@ export default function App() {
   return (
     <ThemeModeProvider>
       <AuthProvider>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <AppShell />
-        </BrowserRouter>
+        <GamificationProvider>
+          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+            <AppShell />
+          </BrowserRouter>
+        </GamificationProvider>
       </AuthProvider>
     </ThemeModeProvider>
   );

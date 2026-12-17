@@ -30,6 +30,10 @@ public class LessonProgress extends TenantAwareEntity {
     @Column(name = "status", nullable = false, length = 24)
     private ProgressStatus status = ProgressStatus.NOT_STARTED;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "completion_source", nullable = false, length = 32)
+    private CompletionSource completionSource = CompletionSource.STANDARD;
+
     @Column(name = "cumulative_active_seconds", nullable = false)
     private int cumulativeActiveSeconds = 0;
 
@@ -80,6 +84,14 @@ public class LessonProgress extends TenantAwareEntity {
 
     public void setStatus(ProgressStatus status) {
         this.status = status;
+    }
+
+    public CompletionSource getCompletionSource() {
+        return completionSource;
+    }
+
+    public void setCompletionSource(CompletionSource completionSource) {
+        this.completionSource = completionSource;
     }
 
     public int getCumulativeActiveSeconds() {

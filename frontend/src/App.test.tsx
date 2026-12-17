@@ -51,6 +51,63 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
             json: () => Promise.resolve([]),
           });
         }
+        if (url === '/api/v1/gamification/profile' || url === '/api/v1/gamification/profile/preferences') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                userId: 'user-1',
+                fullName: 'Amine Benali',
+                uiSkin: window.localStorage.getItem(UI_SKIN_STORAGE_KEY) === 'CLASSIC' ? 'CLASSIC' : 'GAME',
+                xp: 1450,
+                level: 6,
+                currentLevelFloorXp: 1250,
+                nextLevelXp: 1500,
+                rankTier: 'SILVER',
+                avatarId: 'explorer-1',
+                coins: 180,
+                badges: ['FIRST_LESSON_STEP'],
+                leaderboardRank: 2,
+              }),
+          });
+        }
+        if (url === '/api/v1/gamification/rewards/status') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                todayUtc: '2026-12-17',
+                dailyLoginClaimed: false,
+                dailyLoginXp: 50,
+                dailyLoginCoins: 20,
+                activeMinutesToday: 12,
+                activeHourTargetMinutes: 60,
+                activeHourUnlocked: false,
+                activeHourClaimed: false,
+                activeHourXp: 120,
+                activeHourCoins: 50,
+              }),
+          });
+        }
+        if (url.startsWith('/api/v1/gamification/leaderboard')) {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                tierFilter: 'ALL',
+                myRank: 2,
+                myXp: 1450,
+                myRankTier: 'SILVER',
+                entries: [],
+              }),
+          });
+        }
+        if (url === '/api/v1/gamification/quests') {
+          return Promise.resolve({
+            ok: true,
+            json: () => Promise.resolve([]),
+          });
+        }
         return Promise.resolve({
           ok: true,
           json: () => Promise.resolve({ status: 'UP' }),
@@ -106,5 +163,13 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
 
     // Gamification telemetry (XP/Level/Rank) remains visibly rendered in Classic skin
     expect(screen.getByTestId('classic-xp-pill')).toBeInTheDocument();
+  });
+
+  it('renders 3 parallax depth layers in CloudTransition on the Login portal', async () => {
+    render(<App />);
+    const cloudOverlay = await screen.findByTestId('cloud-transition');
+    expect(cloudOverlay.querySelectorAll('[data-cloud-layer="back"]').length).toBeGreaterThanOrEqual(2);
+    expect(cloudOverlay.querySelectorAll('[data-cloud-layer="mid"]').length).toBeGreaterThanOrEqual(2);
+    expect(cloudOverlay.querySelectorAll('[data-cloud-layer="front"]').length).toBeGreaterThanOrEqual(2);
   });
 });

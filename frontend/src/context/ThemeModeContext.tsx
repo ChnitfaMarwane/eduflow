@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 
 export type UiSkin = 'GAME' | 'CLASSIC';
 
@@ -49,8 +49,11 @@ export function ThemeModeProvider({ children }: { children: ReactNode }) {
     }
   }, [uiSkin]);
 
-  const setUiSkin = (next: UiSkin) => setUiSkinState(next);
-  const toggleUiSkin = () => setUiSkinState((prev) => (prev === 'GAME' ? 'CLASSIC' : 'GAME'));
+  const setUiSkin = useCallback((next: UiSkin) => setUiSkinState(next), []);
+  const toggleUiSkin = useCallback(
+    () => setUiSkinState((prev) => (prev === 'GAME' ? 'CLASSIC' : 'GAME')),
+    []
+  );
 
   return (
     <ThemeModeContext.Provider

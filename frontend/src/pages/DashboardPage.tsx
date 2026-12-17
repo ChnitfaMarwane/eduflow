@@ -17,9 +17,12 @@ import {
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { GameWidgetsPanel } from '../components/game/GameWidgetsPanel';
+import { QuickRecapModal } from '../components/game/QuickRecapModal';
 import { GameButton } from '../components/ui/GameButton';
 import { GameCard } from '../components/ui/GameCard';
 import { useAuth } from '../context/AuthContext';
+import { useGamification } from '../context/GamificationContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { ApiError } from '../services/apiClient';
 import { curriculumApi } from '../services/curriculumApi';
@@ -35,12 +38,14 @@ const WORLD_THEMES = [
 export function DashboardPage() {
   const { t } = useTranslation();
   const { user } = useAuth();
+  const { profile } = useGamification();
   const { isGameSkin } = useThemeMode();
 
   const [courses, setCourses] = useState<CourseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [accessCode, setAccessCode] = useState('');
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [showRecap, setShowRecap] = useState(false);
 
   const canSeeDrafts =
     user?.role === 'INSTRUCTOR' || user?.role === 'PEDAGOGICAL_MANAGER' || user?.role === 'ADMIN';
@@ -229,7 +234,7 @@ export function DashboardPage() {
                 <span>{t('hud.leagueTitle')}</span>
               </div>
               <p className={isGameSkin ? 'mt-0.5 text-xs text-amber-100' : 'mt-0.5 text-xs text-slate-600'}>
-                {t('hud.rankGold')} · 1,450 XP
+                {t(`ranks.${profile?.rankTier ?? 'GOLD'}`)} · {(profile?.xp ?? 0).toLocaleString()} XP
               </p>
             </div>
             <span
@@ -239,11 +244,14 @@ export function DashboardPage() {
                   : 'rounded-md bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#0056D2]'
               }
             >
-              #4
+              #{profile?.leaderboardRank ?? 1}
             </span>
           </div>
         </div>
       </motion.section>
+
+      {/* Real-Time Leagues, Daily Login + 1h Active Time Chest & Optional Daily Quests */}
+      <GameWidgetsPanel onOpenQuickRecap={() => setShowRecap(true)} />
 
       {/* Access Code Quest Bar */}
       <GameCard variant="quest" className="p-4 sm:p-5">
@@ -493,6 +501,7 @@ export function DashboardPage() {
           </div>
         )}
       </section>
+      {showRecap && <QuickRecapModal onClose={() => setShowRecap(false)} />}
     </main>
   );
 }

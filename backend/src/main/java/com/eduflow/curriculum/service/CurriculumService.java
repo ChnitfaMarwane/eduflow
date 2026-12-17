@@ -15,6 +15,7 @@ import com.eduflow.curriculum.api.CurriculumDtos.SkillTreeEdgeResponse;
 import com.eduflow.curriculum.api.CurriculumDtos.SkillTreeNodeResponse;
 import com.eduflow.curriculum.api.CurriculumDtos.SkillTreeResponse;
 import com.eduflow.curriculum.api.CurriculumDtos.UpdateCourseConfigRequest;
+import com.eduflow.curriculum.domain.CompletionSource;
 import com.eduflow.curriculum.domain.Course;
 import com.eduflow.curriculum.domain.CourseModule;
 import com.eduflow.curriculum.domain.Curriculum;
@@ -283,7 +284,7 @@ public class CurriculumService {
                         LessonProgress lp = progressByLessonId.get(lesson.getId());
                         LessonProgressResponse progressDto = lp != null
                                 ? progressService.toResponse(lp)
-                                : new LessonProgressResponse(lesson.getId(), lesson.getStableKey(), ProgressStatus.NOT_STARTED, 0, 0, null, null);
+                                : new LessonProgressResponse(lesson.getId(), lesson.getStableKey(), ProgressStatus.NOT_STARTED, CompletionSource.STANDARD, 0, 0, null, null);
                         return new LessonDetailResponse(
                                 lesson.getId(),
                                 lesson.getStableKey(),

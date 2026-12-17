@@ -18,6 +18,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import { useGamification } from '../../context/GamificationContext';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import type { SupportedLanguage } from '../../i18n/i18n';
 
@@ -38,25 +39,30 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
   const { t, i18n } = useTranslation();
   const { isGameSkin } = useThemeMode();
   const { user, logout, syncLanguagePreference } = useAuth();
+  const { profile, rewardsStatus, claimDailyLogin, claimActiveHour } = useGamification();
   const location = useLocation();
   const [chestOpen, setChestOpen] = useState(false);
 
   const currentLang: SupportedLanguage = i18n.language === 'fr' ? 'fr' : 'en';
   const canManage =
     user?.role === 'INSTRUCTOR' || user?.role === 'PEDAGOGICAL_MANAGER' || user?.role === 'ADMIN';
-  const isStaff = canManage || user?.role === 'PROCTOR';
 
   const handleLanguageSwitch = () => {
     const nextLang: SupportedLanguage = currentLang === 'en' ? 'fr' : 'en';
     void syncLanguagePreference(nextLang);
   };
 
-  // Phase 2.5 preview stats (will hydrate from Phase 3 Player Profile API)
-  const playerLevel = isStaff ? 12 : 7;
-  const currentXp = isStaff ? 2840 : 1450;
-  const nextLevelXp = isStaff ? 3500 : 2000;
-  const xpPercent = Math.min(100, Math.round((currentXp / nextLevelXp) * 100));
-  const rankLabel = isStaff ? t('hud.rankDiamond') : t('hud.rankGold');
+  // Hydrated from real Phase 3 Player Profile API
+  const playerLevel = profile?.level ?? 1;
+  const currentXp = profile?.xp ?? 0;
+  const floorXp = profile?.currentLevelFloorXp ?? 0;
+  const nextLevelXp = profile?.nextLevelXp ?? 250;
+  const xpSpan = Math.max(1, nextLevelXp - floorXp);
+  const xpPercent = Math.min(100, Math.round(((currentXp - floorXp) / xpSpan) * 100));
+  const rankLabel = t(`ranks.${profile?.rankTier ?? 'BRONZE'}`);
+  const hasUnclaimedReward =
+    (rewardsStatus && !rewardsStatus.dailyLoginClaimed) ||
+    (rewardsStatus && rewardsStatus.activeHourUnlocked && !rewardsStatus.activeHourClaimed);
   const initials = (user?.fullName || 'EF')
     .split(' ')
     .map((p) => p[0])
@@ -183,20 +189,60 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
                 className="relative flex h-9 w-9 items-center justify-center rounded-xl border-b-4 border-amber-700 bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 shadow hover:brightness-105"
               >
                 <Gift className="h-4 w-4" />
-                <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
+                {hasUnclaimedReward && (
+                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
+                )}
               </motion.button>
 
               {chestOpen && (
-                <div className="absolute right-0 top-12 z-50 w-64 rounded-2xl border-2 border-amber-300 bg-[#FFFDF7] p-3.5 text-slate-800 shadow-xl">
-                  <div className="flex items-center gap-2 font-display text-xs font-bold text-amber-700">
-                    <Sparkles className="h-4 w-4 text-amber-500" />
-                    {t('hud.dailyChest')}
+                <div className="absolute right-0 top-12 z-50 w-72 rounded-2xl border-2 border-amber-300 bg-[#FFFDF7] p-4 text-slate-800 shadow-xl space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 font-display text-xs font-bold text-amber-700">
+                      <Sparkles className="h-4 w-4 text-amber-500" />
+                      {t('hud.dailyChest')}
+                    </div>
+                    <span className="font-mono text-[11px] font-bold text-amber-800">
+                      {profile?.coins ?? 0} {t('game.coins')}
+                    </span>
                   </div>
-                  <p className="mt-1 text-xs text-slate-600">{t('hud.dailyChestDesc')}</p>
+                  <p className="text-xs text-slate-600">{t('hud.dailyChestDesc')}</p>
+
+                  <div className="space-y-2">
+                    <button
+                      type="button"
+                      disabled={Boolean(rewardsStatus?.dailyLoginClaimed)}
+                      onClick={() => void claimDailyLogin()}
+                      className="w-full rounded-xl border-b-2 border-amber-600 bg-amber-400 py-1.5 font-display text-xs font-bold text-amber-950 disabled:opacity-50"
+                    >
+                      {rewardsStatus?.dailyLoginClaimed
+                        ? t('game.claimedLabel')
+                        : t('game.claimDailyChestButton')}
+                    </button>
+
+                    <div className="rounded-xl border border-sky-200 bg-sky-50 p-2.5 text-[11px]">
+                      <div className="flex justify-between font-bold text-sky-900">
+                        <span>{t('game.activeHourTitle')}</span>
+                        <span>
+                          {rewardsStatus?.activeMinutesToday ?? 0}/
+                          {rewardsStatus?.activeHourTargetMinutes ?? 60} min
+                        </span>
+                      </div>
+                      {rewardsStatus?.activeHourUnlocked && !rewardsStatus.activeHourClaimed && (
+                        <button
+                          type="button"
+                          onClick={() => void claimActiveHour()}
+                          className="mt-2 w-full rounded-lg bg-emerald-500 py-1 font-display text-xs font-bold text-white"
+                        >
+                          {t('game.claimActiveHourButton', { xp: rewardsStatus.activeHourXp })}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
                   <button
                     type="button"
                     onClick={() => setChestOpen(false)}
-                    className="mt-2.5 w-full rounded-xl border-b-2 border-emerald-700 bg-emerald-500 py-1.5 font-display text-xs font-bold text-white"
+                    className="w-full rounded-xl border border-slate-200 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50"
                   >
                     {t('hud.gotIt')}
                   </button>

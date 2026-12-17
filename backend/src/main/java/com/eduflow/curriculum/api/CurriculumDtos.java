@@ -1,5 +1,6 @@
 package com.eduflow.curriculum.api;
 
+import com.eduflow.curriculum.domain.CompletionSource;
 import com.eduflow.curriculum.domain.EnrollmentSource;
 import com.eduflow.curriculum.domain.EnrollmentStatus;
 import com.eduflow.curriculum.domain.GamificationConfig;
@@ -216,6 +217,7 @@ public final class CurriculumDtos {
             UUID lessonId,
             String lessonStableKey,
             ProgressStatus status,
+            CompletionSource completionSource,
             int cumulativeActiveSeconds,
             int videoResumePositionSeconds,
             Double scorePercentage,

@@ -4,6 +4,7 @@ import com.eduflow.auth.security.AuthenticatedUser;
 import com.eduflow.common.error.ResourceNotFoundException;
 import com.eduflow.curriculum.api.CurriculumDtos.LessonProgressResponse;
 import com.eduflow.curriculum.api.CurriculumDtos.UpdateLessonProgressRequest;
+import com.eduflow.curriculum.domain.CompletionSource;
 import com.eduflow.curriculum.domain.Course;
 import com.eduflow.curriculum.domain.CourseModule;
 import com.eduflow.curriculum.domain.EnrollmentStatus;
@@ -16,6 +17,8 @@ import com.eduflow.curriculum.repository.CourseRepository;
 import com.eduflow.curriculum.repository.EnrollmentRepository;
 import com.eduflow.curriculum.repository.LessonProgressRepository;
 import com.eduflow.curriculum.repository.LessonRepository;
+import com.eduflow.gamification.event.LessonCompletedEvent;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,19 +39,22 @@ public class ProgressService {
     private final CourseRepository courseRepository;
     private final LessonProgressRepository progressRepository;
     private final EnrollmentRepository enrollmentRepository;
+    private final ApplicationEventPublisher eventPublisher;
 
     public ProgressService(
             LessonRepository lessonRepository,
             CourseModuleRepository moduleRepository,
             CourseRepository courseRepository,
             LessonProgressRepository progressRepository,
-            EnrollmentRepository enrollmentRepository
+            EnrollmentRepository enrollmentRepository,
+            ApplicationEventPublisher eventPublisher
     ) {
         this.lessonRepository = lessonRepository;
         this.moduleRepository = moduleRepository;
         this.courseRepository = courseRepository;
         this.progressRepository = progressRepository;
         this.enrollmentRepository = enrollmentRepository;
+        this.eventPublisher = eventPublisher;
     }
 
     @Transactional
@@ -84,10 +90,13 @@ public class ProgressService {
         }
 
         // Preserve COMPLETED state if already completed
+        boolean newlyCompleted = false;
         if (progress.getStatus() != ProgressStatus.COMPLETED) {
             progress.setStatus(request.status());
             if (request.status() == ProgressStatus.COMPLETED) {
+                progress.setCompletionSource(CompletionSource.STANDARD);
                 progress.setCompletedAt(Instant.now());
+                newlyCompleted = true;
             }
         } else if (progress.getCompletedAt() == null) {
             progress.setCompletedAt(Instant.now());
@@ -97,6 +106,18 @@ public class ProgressService {
 
         // If all lessons in the course are now completed, mark active enrollment as COMPLETED
         refreshCourseEnrollmentCompletion(principal.establishmentId(), principal.userId(), course);
+
+        if (newlyCompleted) {
+            eventPublisher.publishEvent(new LessonCompletedEvent(
+                    principal.establishmentId(),
+                    principal.userId(),
+                    course.getId(),
+                    module.getId(),
+                    lesson.getId(),
+                    lesson.getStableKey(),
+                    false
+            ));
+        }
 
         return toResponse(progress);
     }
@@ -190,7 +211,7 @@ public class ProgressService {
         );
     }
 
-    private void refreshCourseEnrollmentCompletion(UUID establishmentId, UUID learnerId, Course course) {
+    public void refreshCourseEnrollmentCompletion(UUID establishmentId, UUID learnerId, Course course) {
         List<CourseModule> modules = moduleRepository.findAllByCourseIdOrderByOrderIndexAsc(course.getId());
         List<UUID> moduleIds = modules.stream().map(CourseModule::getId).toList();
         List<Lesson> lessons = moduleIds.isEmpty() ? List.of() : lessonRepository.findAllByModuleIdInOrderByOrderIndexAsc(moduleIds);
@@ -220,6 +241,7 @@ public class ProgressService {
                 lp.getLessonId(),
                 lp.getLessonStableKey(),
                 lp.getStatus(),
+                lp.getCompletionSource() != null ? lp.getCompletionSource() : CompletionSource.STANDARD,
                 lp.getCumulativeActiveSeconds(),
                 lp.getVideoResumePositionSeconds(),
                 lp.getScorePercentage(),
