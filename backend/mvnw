@@ -1,0 +1,28 @@
+#!/bin/sh
+# Minimal Maven Wrapper launcher (only-script distribution)
+set -eu
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+PROPS_FILE="${SCRIPT_DIR}/.mvn/wrapper/maven-wrapper.properties"
+DIST_URL="$(grep '^distributionUrl=' "${PROPS_FILE}" | cut -d'=' -f2-)"
+MVN_VERSION="$(basename "${DIST_URL}" -bin.zip | sed 's/^apache-maven-//')"
+CACHE_DIR="${HOME}/.m2/wrapper/dists/apache-maven-${MVN_VERSION}"
+MVN_BIN="${CACHE_DIR}/apache-maven-${MVN_VERSION}/bin/mvn"
+
+if [ ! -x "${MVN_BIN}" ]; then
+  mkdir -p "${CACHE_DIR}"
+  ZIP_PATH="${CACHE_DIR}/apache-maven-${MVN_VERSION}-bin.zip"
+  echo "Downloading Apache Maven ${MVN_VERSION}..."
+  if command -v curl >/dev/null 2>&1; then
+    curl -fsSL "${DIST_URL}" -o "${ZIP_PATH}"
+  elif command -v wget >/dev/null 2>&1; then
+    wget -qO "${ZIP_PATH}" "${DIST_URL}"
+  else
+    echo "ERROR: curl or wget is required to download Maven." >&2
+    exit 1
+  fi
+  unzip -qo "${ZIP_PATH}" -d "${CACHE_DIR}"
+  rm -f "${ZIP_PATH}"
+fi
+
+exec "${MVN_BIN}" "$@"

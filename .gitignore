@@ -1,0 +1,52 @@
+# Environment secrets
+.env
+.env.local
+.env.*.local
+
+# Java / Maven
+target/
+backend/target/
+*.class
+*.jar
+*.war
+*.ear
+*.log
+logs/
+hs_err_pid*
+replay_pid*
+
+# Node / Frontend
+node_modules/
+dist/
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.vite/
+frontend/playwright-report/
+frontend/test-results/
+
+# IDEs
+.idea/
+*.iml
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.eclipse/
+.classpath
+.project
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Local runtime volumes, Docker data & backups
+tmp/
+docker-data/
+volumes/
+pgdata/
+redis-data/
+seaweedfs-data/
+*.sql.enc
+*.dump

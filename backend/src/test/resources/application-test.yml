@@ -1,0 +1,7 @@
+spring:
+  flyway:
+    enabled: false
+
+eduflow:
+  cors:
+    allowed-origins: http://localhost:5173

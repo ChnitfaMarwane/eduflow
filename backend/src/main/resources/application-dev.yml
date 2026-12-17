@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${POSTGRES_DB:eduflow}
+    username: ${POSTGRES_USER:eduflow}
+    password: ${POSTGRES_PASSWORD:eduflow_dev_password_change_me}
+    hikari:
+      maximum-pool-size: 20
+      minimum-idle: 5
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:eduflow_redis_dev_password_change_me}
+      timeout: 3s
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+eduflow:
+  seed:
+    enabled: true
+
+logging:
+  level:
+    com.eduflow: DEBUG
+    org.flywaydb: INFO

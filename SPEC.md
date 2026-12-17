@@ -1,0 +1,124 @@
+# Project Specification: EduFlow (Game-Style E-Learning Platform)
+
+You are acting as a Senior Full-Stack & DevOps Architect building **EduFlow**, an enterprise-grade, production-deployable e-learning platform combining official academic education (diploma curricula, proctored high-stakes exams, verifiable certificates) and paid continuing education.
+
+## 1. Core Design Philosophy (CRITICAL)
+- **100% Academic Compliance Under the Hood + 100% Game-Style UI on Top:**
+  - The core domain model, business rules, security, grading integrity, and exam engine MUST strictly obey every official academic requirement.
+  - The frontend delivers an immersive, modern **Game-Style UI** (campaign maps, skill trees, XP bars, avatars, leagues, quests, micro-animations), built purely with web technologies (NO 3D game engines like Unity).
+  - **Instructor Freedom:** Every course has a `gamificationConfig` toggle allowing the instructor to run it in **Simple Academic Mode** or enable individual game mechanics (XP, leagues, daily quests, badges, ambush questions).
+  - **Focus & Accessibility Mode:** Users can toggle an **Academic / High-Contrast Mode** (WCAG 2.1 AA compliant). Official proctored exams ALWAYS switch automatically to a distraction-free **Fullscreen Focus Mode**.
+- **Language & Localization Rules:**
+  - **Codebase, DB schemas, API routes, comments, and technical docs:** English.
+  - **Platform UI Language (`i18next`):** **English (`en`) by default**, with a **1-click instant language switcher (`EN / FR`)** always accessible in the top navbar (persisted in `localStorage` and user preferences). **NO Arabic and NO RTL layout.** Never hardcode visible UI strings—put all labels, notifications, and game terms in `en.json` and `fr.json`.
+  - **Course Content Language (Instructor-Controlled):** Completely independent from the UI language. Each `Course` has a `language` field chosen by the instructor when creating/editing the course (e.g., English, French, etc.). Instructors write lessons, quizzes, key takeaways, and exams in whatever language they choose (full UTF-8 support across DB, API, and PDF generation).
+  - **Configurable Formats:** Date and grade formats adapt cleanly to the selected UI locale (`en` / `fr`).
+
+---
+
+## 2. Architecture & Tech Stack
+Design a **100% stateless backend** so it runs seamlessly on `localhost` during development and scales horizontally to handle **8,000 simultaneous exam candidates** in production.
+
+### Backend
+- **Java 21 + Spring Boot 4.2** (verify third-party starter compatibility; if any required library needs Spring Boot 3.5 LTS for full compatibility, align versions strictly and consistently across `pom.xml`).
+- **API:** Versioned REST JSON (`/api/v1/**`), documented via OpenAPI 3 (`springdoc-openapi`), uniform RFC 7807 ProblemDetail error handling, pagination, filtering, sorting, and Redis-backed rate limiting (`Bucket4j`).
+- **Security:** Stateless **OAuth2 / JWT** with refresh tokens, strict multi-tenant isolation by establishment (`establishment_id`), RBAC for 5 roles (`LEARNER`, `INSTRUCTOR`, `PEDAGOGICAL_MANAGER`, `PROCTOR`, `ADMIN`), plus optional **Keycloak SSO** Docker profile. Instructors can ONLY access data belonging to their own groups.
+- **Persistence:** **PostgreSQL 15+** with Spring Data JPA / Hibernate + **Flyway** versioned SQL migrations (`V1__...`, `V2__...`) + MapStruct + Jakarta Bean Validation.
+- **Real-Time & Caching:** **Redis** (with AOF persistence `appendonly yes`) for:
+  1. High-throughput exam answer write-buffer (<200ms p95) flushed asynchronously in batches to PostgreSQL.
+  2. Distributed locks, rate limits, and WebSocket Pub/Sub scaling across instances.
+  3. Real-time Leaderboards / Leagues (`Sorted Sets`: `ZADD` / `ZREVRANGE`).
+  4. Active learning time tracking heartbeats.
+- **WebSockets (STOMP over WebSocket):** Authoritative exam timer sync, live proctoring alerts/announcements, virtual classroom live polls / Boss Raids, collaborative whiteboard sync, and live forum/chat notifications.
+- **Object Storage (S3):** **SeaweedFS** (`chrislusf/seaweedfs`, NOT MinIO) via AWS SDK for Java v2 with short-lived presigned URLs for HLS video segments, protected watermarked documents, and PDF certificates.
+- **Async Workers:** Spring `@Async` / Redis queues for auto-grading, similarity detection, weighted final grade calculation, FFmpeg HLS transcoding, PDF+QR certificate generation (`OpenHTMLtoPDF` + `ZXing`), and notifications.
+
+### Frontend
+- **React 18 + TypeScript + Vite + Tailwind CSS + Framer Motion** (smooth game micro-animations).
+- **Key Libraries:**
+  - `i18next` + `react-i18next` (`en` default + 1-click `fr` switch).
+  - `React Flow` for the interactive **Skill Tree** visualizing compound prerequisites.
+  - `Monaco Editor` for in-browser code questions.
+  - `@excalidraw/excalidraw` for the collaborative virtual classroom whiteboard.
+  - `Jitsi Meet IFrame API` (with self-hosted / external room config) for live video classes.
+  - `IndexedDB` (`idb`) for the offline exam answer queue & PWA partial offline course reading.
+  - `Vitest` (unit tests) + `Playwright` (E2E tests including a 90-second network drop exam test).
+
+---
+
+## 3. Core Functional Modules (Strict Academic Requirements)
+
+### Module A — Catalog, Curriculum & Compound Prerequisites
+- Versioned hierarchy (Draft / Published): `Curriculum > Semester > Course > Module > Lesson`, with instructor-selected `language` metadata per course.
+- **Compound Prerequisite Engine:** Evaluates arbitrary boolean expression trees such as `A AND (B OR C)` based on activity completion, minimum score, or unlock dates, remaining consistent across curriculum versions. Visualized as an interactive **Skill Tree** on the frontend.
+- Enrollments: Individual, bulk CSV import by group, or access code; quotas and waitlists.
+- Lesson progress tracking: status, cumulative active time, exact video playback resume position.
+
+### Module B — Content & Media
+- Rich lesson editor (text, images, code blocks, KaTeX math formulas, embeds) with autosave and `3 key takeaways` authored by the instructor for recaps.
+- Resumable chunked video upload (`tus` protocol), async multi-quality FFmpeg transcoding to **HLS**, presigned S3 URLs, chapters, subtitles, and timestamped annotations.
+- Protected documents: online viewer with dynamic learner-name watermark and controlled download.
+
+### Module C — High-Stakes Exams & Assessments (CRITICAL ENGINE)
+- **Question Bank** (by topic & difficulty): Single/Multiple choice, True/False, Fill-in-the-blank, Matching, Free text, **Auto-graded Code** (Monaco Editor + optional Judge0 sandbox profile), File upload.
+- Weighted random exam generation; shuffled question & option order per candidate.
+- Exam subjects encrypted at rest until the official opening window.
+- **Authoritative Server-Side Timer:** Never trusts browser clock; supports extra time accommodations for candidates with disabilities.
+- **Resilient Auto-Save & Offline Recovery:** Saves answers every 10 seconds and on every change. During a network outage (tested for **90 seconds**), answers queue in `IndexedDB` locally while the server timer keeps running (no unfair time extension); upon reconnection, queued answers resync cleanly with zero data loss and single-attempt enforcement.
+- **Secure Proctoring & Anti-Cheat Radar:** Fullscreen enforcement, tab-switch / focus-loss detection, copy-paste blocking, timestamped incident log. Live Proctor Room showing connected candidates, a visual **Risk Score Radar (Green / Amber / Red)** combining incidents + abnormal answer times + copy similarity (n-gram/cosine check), live announcements, and ability to grant extra time.
+- **Grading & Governance:** Auto-grading for closed/code questions, assisted manual grading (rubrics, comments, double-blind grading with arbitration), configurable weighted final course grade formula, jury validation before publishing, and **strictly audited grade rectifications** (old value, new value, reason, author, timestamp).
+
+### Module D — Virtual Classes & Collaboration
+- Live class integration (Jitsi/WebRTC) with screen share, raise hand, breakout rooms, collaborative Excalidraw whiteboard, optional consented recording auto-published to the course, and automatic attendance sheet based on real connection time.
+- **Boss Raid / Live Polls:** Instructor triggers real-time WebSocket mini-quizzes/polls during live class where the class collaboratively defeats a "Boss" HP bar.
+- Course forums (threads, replies, upvotes, moderation, mentions, notifications), private messaging, and targeted announcements.
+
+### Module E — Payments, Verifiable Certificates & Analytics
+- Single course purchases, course packs ("Chests"), monthly/yearly subscriptions ("Season Pass"), coupon codes, invoices & receipts (mock/sandbox Stripe-ready payment adapter for localhost).
+- **Cryptographically Signed Certificates:** Generated on completion as professional PDFs (localized in EN or FR) with unique non-sequential verification token (anti-enumeration), QR code, and **HMAC-SHA256 / Ed25519 signature** covering `(certificateNumber, learnerName, courseTitle, grade, issuedAt)`. Public verification page (`< 5s`) detects any database tampering as `INVALID` and displays `REVOKED` status if revoked.
+- Role-based dashboards (learner, instructor, pedagogical manager, admin) + CSV/PDF grade transcript exports + complete activity audit log.
+
+---
+
+## 4. Decoupled Game Layer (Event-Driven via Spring Events)
+Keep game tables completely separate from official academic tables. Core services publish domain events (`LessonCompletedEvent`, `QuizSubmittedEvent`, `ExamPassedEvent`, `ActiveMinuteRecordedEvent`), and async listeners in the `gamification` module process them ONLY if enabled for that course:
+1. **Player Profile, XP, Ranks & Avatars:** Earned from lessons, quizzes, and quests; never alters official academic grades.
+2. **Leagues & Leaderboards:** Managed in Redis Sorted Sets (Bronze, Silver, Gold, Diamond tiers).
+3. **Daily Login Reward + 1-Hour Active Learning Bonus (NOT raw streaks):**
+   - Daily login chest reward.
+   - Bonus reward unlocked after **60 minutes of verified active learning** in a day. Tracked via a lightweight 60-second frontend heartbeat that ONLY fires when `document.visibilityState === 'visible'` AND real user interaction occurred recently (preventing idle-tab farming), accumulated in Redis.
+4. **Optional Course-Based Daily Quests:** A `@Scheduled` daily job generates 2–3 optional quests tailored to the learner's enrolled courses and weak quiz topics (e.g., *"Finish 1 lesson in Algorithms"*, *"Score 80% on 3 SQL practice questions"*).
+5. **Prompt Recap (Quick Recap / Rappel Éclair):** On login or opening a course, show a quick 30-second spaced-repetition card displaying the 3 key takeaways of the last completed lesson (in the course's authored language) + 1 flash recall question for bonus XP.
+6. **Random Hard Ambush Question (Critical Hit / Coup Critique):** Randomly triggered (e.g., 15% chance) **STRICTLY in practice quizzes, revision dungeons, and Boss Raids** for bonus XP multipliers — **NEVER inside official graded exams** to preserve exam fairness.
+7. **Adaptive Remediation Quests:** When a learner fails a quiz topic, recommend a targeted remediation mini-quest linking directly to the exact video timestamp explaining that concept.
+
+---
+
+## 5. Localhost-First & Production-Ready DevOps Infrastructure
+Structure the repository so it runs effortlessly on a single developer machine (`localhost`) AND deploys cleanly to a real Linux server / VPS:
+- **Monorepo structure:**
+  - `/backend` (Spring Boot modular monolith organized by domain packages: `auth`, `curriculum`, `content`, `exam`, `proctoring`, `grading`, `classroom`, `billing`, `certificate`, `gamification`, `common`)
+  - `/frontend` (React 18 + TS + Vite)
+  - `/infra` (Dockerfiles, Traefik config, Prometheus/Grafana provisioned dashboards, `k6` load test scripts, backup scripts)
+  - `/.github/workflows` (CI/CD: lint, unit/integration tests with Testcontainers, Playwright E2E, Docker multi-stage build)
+- **Docker Compose Setup:**
+  - `compose.dev.yml` (Default for `localhost`): Lightweight core services ONLY (`postgres`, `redis`, `seaweedfs`) so a standard laptop stays fast.
+  - Optional Docker Compose **profiles** (`--profile monitoring` for Prometheus + Grafana, `--profile sso` for Keycloak, `--profile code-runner` for Judge0) so heavy services are started only when needed.
+  - `compose.prod.yml`: Full production stack with **Traefik** (automatic Let's Encrypt HTTPS, only ports 80/443 exposed), Nginx-served frontend, stateless Spring Boot replicas, PgBouncer, nightly encrypted `pg_dump` backup cron to S3.
+- **Configuration:** Strictly externalized via `.env.example` + Spring profiles (`dev`, `staging`, `prod`). Zero hardcoded secrets.
+- **Load & Resilience Proof:** Include a `k6` script simulating concurrent exam answer submissions and a Playwright E2E test simulating a 90-second network cut during an exam.
+
+---
+
+## 6. Execution Workflow (MANDATORY — WORK PHASE BY PHASE)
+**DO NOT attempt to generate the entire project in one step.** Follow this exact phased roadmap, verifying that code compiles, tests pass, and runs cleanly on `localhost` at the end of each phase before waiting for my approval to continue:
+
+- **Auto-Commit Rule (Permanent):** **At the end of every phase, once builds and checks pass, automatically stage changes and create a clean conventional Git commit before asking for confirmation.**
+
+- **Phase 0 — Project Blueprint & Local Infrastructure:** Create the monorepo structure, `.env.example`, `compose.dev.yml`, `compose.prod.yml`, Spring Boot skeleton (`pom.xml`, profiles, Flyway setup, OpenAPI, global exception handling), and React+TS+Tailwind+`i18next` skeleton (**English default + 1-click EN/FR toggle** in the navbar). Verify `docker compose up` + backend `/actuator/health` + frontend boot on `localhost`.
+- **Phase 1 — Auth, 5 Roles, Curriculum, Compound Prerequisites & Skill Tree:** Implement JWT+refresh auth, multi-tenant & group isolation, `Curriculum > Semester > Course (with instructor-chosen language) > Module > Lesson` with draft/published versions, compound prerequisite evaluator (`A AND (B OR C)`) with unit tests, realistic seed data (mix of English-authored and French-authored courses to demonstrate independent course languages), and the Game-UI dashboard + interactive **React Flow Skill Tree** + Academic/Game theme toggle.
+- **Phase 2 — Resilient Exam Engine, Redis Buffer, Offline Queue & Proctoring Radar:** Implement Question Bank, randomized exam attempts, authoritative server timer, Redis write-buffer + batch PostgreSQL flush, frontend Fullscreen Focus Mode + 10s autosave + `IndexedDB` offline queue, WebSocket Live Proctor Room with Risk Radar, similarity check, double grading, and audited grade rectifications.
+- **Phase 3 — Event-Driven Game Layer:** Implement Spring Event listeners, instructor per-course gamification settings, XP/Ranks/Badges, Redis Leagues/Leaderboards, Daily Login + 1-Hour Active Learning heartbeat reward, Optional Daily Quests, Quick Recap card, and Practice Ambush Questions.
+- **Phase 4 — Media, Virtual Classroom, Payments, Cryptographic Certificates & Production Proof:** Implement `tus` upload + S3 SeaweedFS presigned URLs, Jitsi + Excalidraw whiteboard + WebSocket Boss Raid polls, course shop/coupons, cryptographically signed PDF+QR certificates with public verification & tamper/revocation checks, Monaco code questions, `k6` load test script, Grafana dashboard JSON, and GitHub Actions CI/CD.
+
+**Start now with Phase 0 ONLY:** Present your concise architecture checklist, create the full monorepo scaffold and local Docker setup, and give me the exact commands to boot and verify Phase 0 on `localhost`. Wait for my confirmation before starting Phase 1.

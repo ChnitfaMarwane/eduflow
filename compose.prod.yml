@@ -1,0 +1,227 @@
+# ==============================================================================
+# EduFlow — Production Stack (Traefik HTTPS, Stateless Replicas, PgBouncer,
+# Redis AOF, SeaweedFS S3, Nightly Encrypted Backups)
+# Only ports 80 and 443 are exposed publicly via Traefik.
+# Usage:
+#   docker compose -f compose.prod.yml --env-file .env up -d --build
+# ==============================================================================
+
+name: eduflow-prod
+
+services:
+  traefik:
+    image: traefik:v3.2
+    container_name: eduflow-traefik
+    restart: always
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./infra/traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - eduflow_letsencrypt:/letsencrypt
+    environment:
+      ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL is required}
+    networks:
+      - edge
+      - internal
+
+  frontend:
+    build:
+      context: .
+      dockerfile: infra/docker/frontend.Dockerfile
+      args:
+        VITE_API_BASE_URL: https://${API_DOMAIN:?API_DOMAIN is required}/api/v1
+        VITE_WS_URL: wss://${API_DOMAIN:?API_DOMAIN is required}/ws
+    restart: always
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.eduflow-web.rule=Host(`${APP_DOMAIN:?APP_DOMAIN is required}`)"
+      - "traefik.http.routers.eduflow-web.entrypoints=websecure"
+      - "traefik.http.routers.eduflow-web.tls.certresolver=letsencrypt"
+      - "traefik.http.services.eduflow-web.loadbalancer.server.port=8080"
+    networks:
+      - edge
+
+  backend:
+    build:
+      context: .
+      dockerfile: infra/docker/backend.Dockerfile
+    restart: always
+    deploy:
+      replicas: 2
+      resources:
+        limits:
+          memory: 1536M
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      POSTGRES_HOST: pgbouncer
+      POSTGRES_PORT: 6432
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      EXAM_ENCRYPTION_KEY: ${EXAM_ENCRYPTION_KEY:?EXAM_ENCRYPTION_KEY is required}
+      CERTIFICATE_HMAC_SECRET: ${CERTIFICATE_HMAC_SECRET:?CERTIFICATE_HMAC_SECRET is required}
+      CORS_ALLOWED_ORIGINS: https://${APP_DOMAIN:?APP_DOMAIN is required}
+    depends_on:
+      pgbouncer:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.eduflow-api.rule=Host(`${API_DOMAIN:?API_DOMAIN is required}`)"
+      - "traefik.http.routers.eduflow-api.entrypoints=websecure"
+      - "traefik.http.routers.eduflow-api.tls.certresolver=letsencrypt"
+      - "traefik.http.services.eduflow-api.loadbalancer.server.port=8080"
+      - "traefik.http.services.eduflow-api.loadbalancer.healthcheck.path=/actuator/health"
+      - "traefik.http.services.eduflow-api.loadbalancer.healthcheck.interval=10s"
+    networks:
+      - edge
+      - internal
+
+  pgbouncer:
+    image: edoburu/pgbouncer:v1.23.1-p0
+    restart: always
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:?POSTGRES_DB is required}
+      DB_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      LISTEN_PORT: 6432
+      POOL_MODE: ${PGBOUNCER_POOL_MODE:-transaction}
+      MAX_CLIENT_CONN: ${PGBOUNCER_MAX_CLIENT_CONN:-4000}
+      DEFAULT_POOL_SIZE: ${PGBOUNCER_DEFAULT_POOL_SIZE:-100}
+      AUTH_TYPE: scram-sha-256
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 6432"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - internal
+
+  postgres:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?POSTGRES_DB is required}
+      POSTGRES_USER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF-8 --lc-collate=C --lc-ctype=C"
+    command:
+      - postgres
+      - -c
+      - max_connections=300
+      - -c
+      - shared_buffers=512MB
+      - -c
+      - effective_cache_size=1536MB
+      - -c
+      - wal_compression=on
+    volumes:
+      - eduflow_prod_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  redis:
+    image: redis:7-alpine
+    restart: always
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?REDIS_PASSWORD is required}
+    volumes:
+      - eduflow_prod_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:latest
+    restart: always
+    command:
+      - server
+      - -dir=/data
+      - -s3
+      - -s3.port=8333
+      - -s3.config=/etc/seaweedfs/s3.json
+    volumes:
+      - eduflow_prod_seaweed_data:/data
+      - ./infra/seaweedfs/s3.json:/etc/seaweedfs/s3.json:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9333/cluster/status"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+    networks:
+      - internal
+
+  backup:
+    image: postgres:16-alpine
+    restart: always
+    environment:
+      PGHOST: postgres
+      PGPORT: 5432
+      PGDATABASE: ${POSTGRES_DB:?POSTGRES_DB is required}
+      PGUSER: ${POSTGRES_USER:?POSTGRES_USER is required}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_BUCKET_BACKUPS: ${S3_BUCKET_BACKUPS:-eduflow-backups}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?S3_ACCESS_KEY is required}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?S3_SECRET_KEY is required}
+      BACKUP_ENCRYPTION_PASSPHRASE: ${BACKUP_ENCRYPTION_PASSPHRASE:?BACKUP_ENCRYPTION_PASSPHRASE is required}
+    volumes:
+      - ./infra/scripts/backup-db.sh:/usr/local/bin/backup-db.sh:ro
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - "echo '0 2 * * * /usr/local/bin/backup-db.sh >> /var/log/backup.log 2>&1' > /etc/crontabs/root && crond -f -l 2"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    networks:
+      - internal
+
+networks:
+  edge:
+    driver: bridge
+  internal:
+    driver: bridge
+    internal: true
+
+volumes:
+  eduflow_letsencrypt:
+  eduflow_prod_pg_data:
+  eduflow_prod_redis_data:
+  eduflow_prod_seaweed_data:

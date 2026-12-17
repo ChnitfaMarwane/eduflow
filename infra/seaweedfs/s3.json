@@ -1,0 +1,20 @@
+{
+  "identities": [
+    {
+      "name": "eduflow-admin",
+      "credentials": [
+        {
+          "accessKey": "eduflow_s3_access_key_dev",
+          "secretKey": "eduflow_s3_secret_key_dev_change_me"
+        }
+      ],
+      "actions": [
+        "Admin",
+        "Read",
+        "List",
+        "Tagging",
+        "Write"
+      ]
+    }
+  ]
+}
