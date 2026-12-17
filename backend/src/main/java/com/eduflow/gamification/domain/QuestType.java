@@ -4,5 +4,6 @@ public enum QuestType {
     COMPLETE_LESSON,
     DEFEAT_BOSS,
     ACTIVE_MINUTES,
-    QUICK_RECAP
+    QUICK_RECAP,
+    PRACTICE_QUESTIONS
 }

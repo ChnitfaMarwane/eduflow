@@ -173,7 +173,7 @@ class BossProgressionServiceTest {
             return a;
         });
         when(profileService.getProfileResponse(principal)).thenReturn(
-                new PlayerProfileResponse(learnerId, "Amine Benali", UiSkin.GAME, 225, 1, 0, 250, RankTier.BRONZE, "explorer-1", 50, List.of(), 1)
+                new PlayerProfileResponse(learnerId, "Amine Benali", UiSkin.GAME, 225, 1, 0, 250, RankTier.BRONZE, "explorer-1", 50, List.of(), 1, 1, 1, 1)
         );
 
         List<LessonProgress> savedProgress = new ArrayList<>();
@@ -225,7 +225,7 @@ class BossProgressionServiceTest {
         when(attemptRepository.findAllByLearnerIdAndCourseId(learnerId, courseId)).thenReturn(List.of());
         when(attemptRepository.save(any(BossAttempt.class))).thenAnswer(inv -> inv.getArgument(0));
         when(profileService.getProfileResponse(principal)).thenReturn(
-                new PlayerProfileResponse(learnerId, "Amine Benali", UiSkin.CLASSIC, 0, 1, 0, 250, RankTier.BRONZE, "explorer-1", 0, List.of(), 1)
+                new PlayerProfileResponse(learnerId, "Amine Benali", UiSkin.CLASSIC, 0, 1, 0, 250, RankTier.BRONZE, "explorer-1", 0, List.of(), 1, 0, 0, 1)
         );
 
         BossBattleSubmitResponse resp = service.submitBossBattle(
@@ -237,7 +237,7 @@ class BossProgressionServiceTest {
         assertThat(resp.victory()).isTrue();
         assertThat(resp.unlockedNextModuleId()).isEqualTo(mod2Id);
         assertThat(resp.xpAwarded()).isZero();
-        verify(profileService, never()).awardRewards(any(), any(), eq(150), any(Integer.class), any());
+        verify(profileService, never()).awardCourseRewards(any(), any(), any(), eq(150), any(Integer.class), any());
     }
 
     private Course buildCourse(GamificationConfig cfg) {

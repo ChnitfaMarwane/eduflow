@@ -4,6 +4,7 @@ import {
   ClipboardCheck,
   Compass,
   Crown,
+  Flame,
   Gift,
   GitBranch,
   Globe,
@@ -21,6 +22,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useGamification } from '../../context/GamificationContext';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import type { SupportedLanguage } from '../../i18n/i18n';
+import { DailyRewardModal } from '../game/DailyRewardModal';
 
 interface AppChromeProps {
   apiState: 'checking' | 'online' | 'offline';
@@ -28,22 +30,22 @@ interface AppChromeProps {
 }
 
 /**
- * Dual-skin application shell:
- * - GAME skin: Persistent top Player HUD (avatar + Level Shield, animated XP bar, Rank Crest,
- *   bouncing Daily Chest, tactile icon nav tabs, 1-click EN/FR).
- * - CLASSIC skin: Clean Modern LMS top utility bar + left sidebar (with XP/Rank/Rewards still
- *   visibly rendered in a crisp academic format).
- * Neither skin has a navbar Academic/Game toggle — switching lives strictly in Settings.
+ * Dual-skin application shell with strict role isolation:
+ * - LEARNER accounts see XP bar, Level Shield, Rank Crest, Streak flame counter, and the Daily Reward chest
+ *   (which immediately hides from the top HUD once claimed for today).
+ * - INSTRUCTOR / ADMIN / PROCTOR / PEDAGOGICAL_MANAGER accounts see a clean, focused academic/staff HUD
+ *   with ZERO player XP bars, streaks, or reward chests.
  */
 export function GameHUD({ apiState, children }: AppChromeProps) {
   const { t, i18n } = useTranslation();
   const { isGameSkin } = useThemeMode();
   const { user, logout, syncLanguagePreference } = useAuth();
-  const { profile, rewardsStatus, claimDailyLogin, claimActiveHour } = useGamification();
+  const { profile, rewardsStatus } = useGamification();
   const location = useLocation();
-  const [chestOpen, setChestOpen] = useState(false);
+  const [dailyModalOpen, setDailyModalOpen] = useState(false);
 
   const currentLang: SupportedLanguage = i18n.language === 'fr' ? 'fr' : 'en';
+  const isLearner = user?.role === 'LEARNER';
   const canManage =
     user?.role === 'INSTRUCTOR' || user?.role === 'PEDAGOGICAL_MANAGER' || user?.role === 'ADMIN';
 
@@ -52,7 +54,7 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
     void syncLanguagePreference(nextLang);
   };
 
-  // Hydrated from real Phase 3 Player Profile API
+  // Hydrated from Player Profile API (LEARNER only)
   const playerLevel = profile?.level ?? 1;
   const currentXp = profile?.xp ?? 0;
   const floorXp = profile?.currentLevelFloorXp ?? 0;
@@ -60,9 +62,11 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
   const xpSpan = Math.max(1, nextLevelXp - floorXp);
   const xpPercent = Math.min(100, Math.round(((currentXp - floorXp) / xpSpan) * 100));
   const rankLabel = t(`ranks.${profile?.rankTier ?? 'BRONZE'}`);
-  const hasUnclaimedReward =
-    (rewardsStatus && !rewardsStatus.dailyLoginClaimed) ||
-    (rewardsStatus && rewardsStatus.activeHourUnlocked && !rewardsStatus.activeHourClaimed);
+  const loginStreak = rewardsStatus?.loginStreak ?? profile?.loginStreak ?? 0;
+
+  // Hide top HUD daily reward button immediately once claimed for today!
+  const showHudDailyChest = Boolean(isLearner && rewardsStatus && !rewardsStatus.dailyLoginClaimed);
+
   const initials = (user?.fullName || 'EF')
     .split(' ')
     .map((p) => p[0])
@@ -108,22 +112,25 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
   if (isGameSkin) {
     return (
       <div className="flex min-h-screen flex-col">
-        {/* Persistent Top Adventure Player HUD */}
+        {/* Persistent Top Adventure HUD */}
         <header className="sticky top-0 z-40 border-b-4 border-sky-800/80 bg-gradient-to-r from-[#1E3A8A] via-[#1D4ED8] to-[#0369A1] text-white shadow-lg">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
-            {/* Left: Avatar + Level Shield + XP Bar + Rank Crest */}
+            {/* Left: Learner Avatar+Level+XP+Rank OR Clean Staff Identity */}
             <div className="flex items-center gap-3">
               <Link to="/" className="group flex items-center gap-2.5">
                 <div className="relative">
                   <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-500 font-display text-sm font-bold text-white shadow-md">
                     {initials}
                   </div>
-                  <span
-                    title={`Level ${playerLevel}`}
-                    className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-500 font-display text-[10px] font-bold text-white shadow"
-                  >
-                    {playerLevel}
-                  </span>
+                  {isLearner && (
+                    <span
+                      title={`Level ${playerLevel}`}
+                      data-testid="hud-level-shield"
+                      className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-500 font-display text-[10px] font-bold text-white shadow"
+                    >
+                      {playerLevel}
+                    </span>
+                  )}
                 </div>
 
                 <div className="hidden sm:block">
@@ -131,26 +138,39 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
                     <span className="font-display text-sm font-bold leading-none">
                       {user?.fullName}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
-                      <Award className="h-3 w-3" />
-                      {rankLabel}
-                    </span>
+                    {isLearner ? (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
+                        <Award className="h-3 w-3" />
+                        {rankLabel}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200/50 bg-white/15 px-2 py-0.5 text-[10px] font-bold text-sky-100">
+                        <Shield className="h-3 w-3" />
+                        {user ? t(`roles.${user.role}`) : ''}
+                      </span>
+                    )}
                   </div>
 
-                  {/* Animated XP Bar */}
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <div className="h-2.5 w-32 overflow-hidden rounded-full border border-sky-200/40 bg-sky-950/70">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${xpPercent}%` }}
-                        transition={{ duration: 0.7, ease: 'easeOut' }}
-                        className="h-full rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-emerald-400"
-                      />
+                  {isLearner ? (
+                    /* Animated XP Bar (LEARNER only) */
+                    <div className="mt-1.5 flex items-center gap-2" data-testid="hud-xp-bar">
+                      <div className="h-2.5 w-32 overflow-hidden rounded-full border border-sky-200/40 bg-sky-950/70">
+                        <motion.div
+                          initial={{ width: 0 }}
+                          animate={{ width: `${xpPercent}%` }}
+                          transition={{ duration: 0.7, ease: 'easeOut' }}
+                          className="h-full rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-emerald-400"
+                        />
+                      </div>
+                      <span className="font-mono text-[10px] font-bold text-sky-100">
+                        {currentXp}/{nextLevelXp} XP
+                      </span>
                     </div>
-                    <span className="font-mono text-[10px] font-bold text-sky-100">
-                      {currentXp}/{nextLevelXp} XP
-                    </span>
-                  </div>
+                  ) : (
+                    <p className="mt-0.5 text-[11px] font-medium text-sky-100/85">
+                      {user?.establishmentName}
+                    </p>
+                  )}
                 </div>
               </Link>
             </div>
@@ -177,76 +197,33 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
               })}
             </nav>
 
-            {/* Right: Bouncing Daily Chest + EN/FR + Sign Out */}
+            {/* Right: Streak Counter (LEARNER) + Claimable Daily Chest (hidden once claimed) + EN/FR + Sign Out */}
             <div className="relative flex items-center gap-2">
-              <motion.button
-                type="button"
-                animate={{ y: [0, -3, 0] }}
-                transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
-                onClick={() => setChestOpen((prev) => !prev)}
-                aria-label={t('hud.dailyChest')}
-                title={t('hud.dailyChest')}
-                className="relative flex h-9 w-9 items-center justify-center rounded-xl border-b-4 border-amber-700 bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 shadow hover:brightness-105"
-              >
-                <Gift className="h-4 w-4" />
-                {hasUnclaimedReward && (
+              {isLearner && (
+                <span
+                  data-testid="hud-streak-counter"
+                  title={t('rewards.streakTooltip', { count: loginStreak })}
+                  className="inline-flex items-center gap-1 rounded-xl border-b-4 border-orange-700/80 bg-gradient-to-b from-orange-400 to-rose-500 px-2.5 py-1.5 font-display text-xs font-extrabold text-white shadow"
+                >
+                  <Flame className="h-3.5 w-3.5 fill-amber-200 text-amber-100" />
+                  <span>{loginStreak}</span>
+                </span>
+              )}
+
+              {showHudDailyChest && (
+                <motion.button
+                  type="button"
+                  animate={{ y: [0, -3, 0] }}
+                  transition={{ repeat: Infinity, duration: 2.2, ease: 'easeInOut' }}
+                  onClick={() => setDailyModalOpen(true)}
+                  aria-label={t('hud.dailyChest')}
+                  title={t('hud.dailyChest')}
+                  data-testid="hud-daily-chest-btn"
+                  className="relative flex h-9 w-9 items-center justify-center rounded-xl border-b-4 border-amber-700 bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 shadow hover:brightness-105"
+                >
+                  <Gift className="h-4 w-4" />
                   <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
-                )}
-              </motion.button>
-
-              {chestOpen && (
-                <div className="absolute right-0 top-12 z-50 w-72 rounded-2xl border-2 border-amber-300 bg-[#FFFDF7] p-4 text-slate-800 shadow-xl space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 font-display text-xs font-bold text-amber-700">
-                      <Sparkles className="h-4 w-4 text-amber-500" />
-                      {t('hud.dailyChest')}
-                    </div>
-                    <span className="font-mono text-[11px] font-bold text-amber-800">
-                      {profile?.coins ?? 0} {t('game.coins')}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600">{t('hud.dailyChestDesc')}</p>
-
-                  <div className="space-y-2">
-                    <button
-                      type="button"
-                      disabled={Boolean(rewardsStatus?.dailyLoginClaimed)}
-                      onClick={() => void claimDailyLogin()}
-                      className="w-full rounded-xl border-b-2 border-amber-600 bg-amber-400 py-1.5 font-display text-xs font-bold text-amber-950 disabled:opacity-50"
-                    >
-                      {rewardsStatus?.dailyLoginClaimed
-                        ? t('game.claimedLabel')
-                        : t('game.claimDailyChestButton')}
-                    </button>
-
-                    <div className="rounded-xl border border-sky-200 bg-sky-50 p-2.5 text-[11px]">
-                      <div className="flex justify-between font-bold text-sky-900">
-                        <span>{t('game.activeHourTitle')}</span>
-                        <span>
-                          {rewardsStatus?.activeMinutesToday ?? 0}/
-                          {rewardsStatus?.activeHourTargetMinutes ?? 60} min
-                        </span>
-                      </div>
-                      {rewardsStatus?.activeHourUnlocked && !rewardsStatus.activeHourClaimed && (
-                        <button
-                          type="button"
-                          onClick={() => void claimActiveHour()}
-                          className="mt-2 w-full rounded-lg bg-emerald-500 py-1 font-display text-xs font-bold text-white"
-                        >
-                          {t('game.claimActiveHourButton', { xp: rewardsStatus.activeHourXp })}
-                        </button>
-                      )}
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setChestOpen(false)}
-                    className="w-full rounded-xl border border-slate-200 py-1 text-xs font-bold text-slate-600 hover:bg-slate-50"
-                  >
-                    {t('hud.gotIt')}
-                  </button>
-                </div>
+                </motion.button>
               )}
 
               {/* 1-Click EN / FR Switcher */}
@@ -285,6 +262,10 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
         <footer className="border-t-2 border-sky-200/80 bg-white/75 py-3.5 text-center text-xs font-semibold text-slate-600 backdrop-blur">
           {t('footer.complianceNote')}
         </footer>
+
+        {dailyModalOpen && isLearner && (
+          <DailyRewardModal onClose={() => setDailyModalOpen(false)} />
+        )}
       </div>
     );
   }
@@ -311,20 +292,45 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
           </div>
 
           <div className="flex items-center gap-2.5">
-            {/* Compact Academic Gamification Telemetry (NEVER hidden in Classic skin) */}
-            <div
-              data-testid="classic-xp-pill"
-              className="hidden items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-slate-700 md:inline-flex"
-            >
-              <span className="font-semibold text-[#0056D2]">Lv. {playerLevel}</span>
-              <span className="text-slate-300">•</span>
-              <span>{currentXp} XP</span>
-              <span className="text-slate-300">•</span>
-              <span className="inline-flex items-center gap-1 text-amber-700">
-                <Award className="h-3.5 w-3.5" />
-                {rankLabel}
-              </span>
-            </div>
+            {/* Compact Academic Gamification Telemetry (LEARNER only; hidden for Professors/Staff) */}
+            {isLearner && (
+              <>
+                <span
+                  data-testid="hud-streak-counter"
+                  title={t('rewards.streakTooltip', { count: loginStreak })}
+                  className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-semibold text-orange-700"
+                >
+                  <Flame className="h-3.5 w-3.5 text-orange-500" />
+                  <span>{loginStreak}d</span>
+                </span>
+
+                {showHudDailyChest && (
+                  <button
+                    type="button"
+                    onClick={() => setDailyModalOpen(true)}
+                    data-testid="hud-daily-chest-btn"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800 hover:bg-amber-100"
+                  >
+                    <Gift className="h-3.5 w-3.5 text-amber-600" />
+                    <span className="hidden sm:inline">{t('hud.dailyChest')}</span>
+                  </button>
+                )}
+
+                <div
+                  data-testid="classic-xp-pill"
+                  className="hidden items-center gap-2 rounded-full border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-1 text-xs font-medium text-slate-700 md:inline-flex"
+                >
+                  <span className="font-semibold text-[#0056D2]">Lv. {playerLevel}</span>
+                  <span className="text-slate-300">•</span>
+                  <span>{currentXp} XP</span>
+                  <span className="text-slate-300">•</span>
+                  <span className="inline-flex items-center gap-1 text-amber-700">
+                    <Award className="h-3.5 w-3.5" />
+                    {rankLabel}
+                  </span>
+                </div>
+              </>
+            )}
 
             {/* API status indicator */}
             <span
@@ -409,23 +415,27 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
             </nav>
           </div>
 
-          {/* Sleek Academic Progress & Rewards Summary (Always visible in Classic skin) */}
-          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
-            <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
-              <span>{t('hud.progressSummary')}</span>
-              <span className="text-[#0056D2]">Lv. {playerLevel}</span>
+          {/* Sleek Academic Progress & Rewards Summary (LEARNER only) */}
+          {isLearner && (
+            <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3.5 space-y-2">
+              <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+                <span>{t('hud.progressSummary')}</span>
+                <span className="text-[#0056D2]">Lv. {playerLevel}</span>
+              </div>
+              <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
+                <div
+                  style={{ width: `${xpPercent}%` }}
+                  className="h-full rounded-full bg-[#0056D2]"
+                />
+              </div>
+              <div className="flex items-center justify-between text-[11px] text-slate-500">
+                <span>
+                  {currentXp} / {nextLevelXp} XP
+                </span>
+                <span className="font-medium text-amber-700">{rankLabel}</span>
+              </div>
             </div>
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-              <div
-                style={{ width: `${xpPercent}%` }}
-                className="h-full rounded-full bg-[#0056D2]"
-              />
-            </div>
-            <div className="flex items-center justify-between text-[11px] text-slate-500">
-              <span>{currentXp} / {nextLevelXp} XP</span>
-              <span className="font-medium text-amber-700">{rankLabel}</span>
-            </div>
-          </div>
+          )}
         </aside>
 
         {/* Mobile Bottom-Friendly Quick Nav + Main Content */}
@@ -458,6 +468,10 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
           </footer>
         </div>
       </div>
+
+      {dailyModalOpen && isLearner && (
+        <DailyRewardModal onClose={() => setDailyModalOpen(false)} />
+      )}
     </div>
   );
 }

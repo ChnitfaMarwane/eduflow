@@ -33,7 +33,10 @@ public final class GamificationDtos {
             String avatarId,
             int coins,
             List<String> badges,
-            int leaderboardRank
+            int leaderboardRank,
+            int loginStreak,
+            int longestStreak,
+            int cycleDay
     ) {
     }
 
@@ -64,11 +67,37 @@ public final class GamificationDtos {
     ) {
     }
 
+    public record CourseLeaderboardResponse(
+            UUID courseId,
+            String courseCode,
+            String courseTitle,
+            int myRank,
+            long myCourseXp,
+            List<LeaderboardEntryResponse> entries
+    ) {
+    }
+
+    public record DailyCycleRewardItem(
+            int day,
+            int xp,
+            int coins,
+            String badge,
+            boolean megaChest,
+            boolean claimed,
+            boolean current
+    ) {
+    }
+
     public record RewardsStatusResponse(
             LocalDate todayUtc,
             boolean dailyLoginClaimed,
             int dailyLoginXp,
             int dailyLoginCoins,
+            String dailyLoginBadge,
+            int loginStreak,
+            int longestStreak,
+            int cycleDay,
+            List<DailyCycleRewardItem> cycleRewards,
             int activeMinutesToday,
             int activeHourTargetMinutes,
             boolean activeHourUnlocked,

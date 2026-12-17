@@ -19,6 +19,10 @@ import com.eduflow.curriculum.domain.Enrollment;
 import com.eduflow.curriculum.domain.EnrollmentSource;
 import com.eduflow.curriculum.domain.EnrollmentStatus;
 import com.eduflow.curriculum.domain.PublicationStatus;
+import com.eduflow.curriculum.prerequisite.LearnerEvaluationContext;
+import com.eduflow.curriculum.prerequisite.PrerequisiteEvaluationResult;
+import com.eduflow.curriculum.prerequisite.PrerequisiteEvaluator;
+import com.eduflow.curriculum.prerequisite.PrerequisiteRule;
 import com.eduflow.curriculum.repository.CourseRepository;
 import com.eduflow.curriculum.repository.EnrollmentRepository;
 import org.springframework.http.HttpStatus;
@@ -45,6 +49,9 @@ public class EnrollmentService {
     private final UserRepository userRepository;
     private final GroupService groupService;
     private final PasswordEncoder passwordEncoder;
+    private final ProgressService progressService;
+    private final PrerequisiteEvaluator prerequisiteEvaluator;
+    private final CurriculumJsonCodec jsonCodec;
 
     public EnrollmentService(
             EnrollmentRepository enrollmentRepository,
@@ -53,7 +60,10 @@ public class EnrollmentService {
             GroupMembershipRepository groupMembershipRepository,
             UserRepository userRepository,
             GroupService groupService,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            ProgressService progressService,
+            PrerequisiteEvaluator prerequisiteEvaluator,
+            CurriculumJsonCodec jsonCodec
     ) {
         this.enrollmentRepository = enrollmentRepository;
         this.courseRepository = courseRepository;
@@ -62,6 +72,9 @@ public class EnrollmentService {
         this.userRepository = userRepository;
         this.groupService = groupService;
         this.passwordEncoder = passwordEncoder;
+        this.progressService = progressService;
+        this.prerequisiteEvaluator = prerequisiteEvaluator;
+        this.jsonCodec = jsonCodec;
     }
 
     @Transactional
@@ -72,6 +85,7 @@ public class EnrollmentService {
         if (course.getPublicationStatus() != PublicationStatus.PUBLISHED) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "COURSE_NOT_PUBLISHED", "Cannot enroll in an unpublished course.");
         }
+        assertPrerequisitesMet(principal, course);
 
         Enrollment enrollment = createOrReuseEnrollment(
                 principal.establishmentId(),
@@ -91,6 +105,7 @@ public class EnrollmentService {
                 )
                 .filter(c -> c.getPublicationStatus() == PublicationStatus.PUBLISHED)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "INVALID_ACCESS_CODE", "Access code is invalid or course is not published."));
+        assertPrerequisitesMet(principal, course);
 
         Enrollment enrollment = createOrReuseEnrollment(
                 principal.establishmentId(),
@@ -230,6 +245,25 @@ public class EnrollmentService {
                 .filter(e -> e.getStatus() != EnrollmentStatus.DROPPED && coursesById.containsKey(e.getCourseId()))
                 .map(e -> toResponse(e, coursesById.get(e.getCourseId())))
                 .toList();
+    }
+
+    private void assertPrerequisitesMet(AuthenticatedUser principal, Course course) {
+        if (principal.role() != Role.LEARNER) {
+            return;
+        }
+        PrerequisiteRule rule = jsonCodec.readPrerequisiteRule(course.getPrerequisiteRuleJson());
+        if (rule == null) {
+            return;
+        }
+        LearnerEvaluationContext ctx = progressService.buildLearnerContext(principal.establishmentId(), principal.userId());
+        PrerequisiteEvaluationResult eval = prerequisiteEvaluator.evaluate(rule, ctx);
+        if (!eval.satisfied()) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "PREREQUISITES_NOT_MET",
+                    "Course prerequisites not satisfied: " + eval.expression()
+            );
+        }
     }
 
     private Enrollment createOrReuseEnrollment(

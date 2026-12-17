@@ -47,6 +47,7 @@ export function DashboardPage() {
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [showRecap, setShowRecap] = useState(false);
 
+  const isLearner = user?.role === 'LEARNER';
   const canSeeDrafts =
     user?.role === 'INSTRUCTOR' || user?.role === 'PEDAGOGICAL_MANAGER' || user?.role === 'ADMIN';
 
@@ -179,19 +180,19 @@ export function DashboardPage() {
           </div>
         </div>
 
-        {/* Mastery Progress + Active Quests/League Strip (Visible in BOTH skins) */}
+        {/* Mastery Progress + Active Quests/League Strip (League strictly LEARNER only) */}
         <div
           className={
-            isGameSkin
+            isLearner
               ? 'relative z-10 mt-6 grid gap-4 md:grid-cols-3'
-              : 'mt-6 grid gap-4 md:grid-cols-3'
+              : 'relative z-10 mt-6'
           }
         >
           <div
             className={
               isGameSkin
-                ? 'rounded-2xl border border-white/25 bg-slate-950/25 p-4 backdrop-blur md:col-span-2'
-                : 'rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 md:col-span-2'
+                ? `rounded-2xl border border-white/25 bg-slate-950/25 p-4 backdrop-blur ${isLearner ? 'md:col-span-2' : ''}`
+                : `rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4 ${isLearner ? 'md:col-span-2' : ''}`
             }
           >
             <div className="mb-2 flex items-center justify-between text-xs font-bold">
@@ -221,37 +222,39 @@ export function DashboardPage() {
             </div>
           </div>
 
-          <div
-            className={
-              isGameSkin
-                ? 'flex items-center justify-between rounded-2xl border border-amber-300/50 bg-amber-400/20 p-4 backdrop-blur'
-                : 'flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4'
-            }
-          >
-            <div>
-              <div className="flex items-center gap-1.5 text-xs font-bold">
-                <Award className={isGameSkin ? 'h-4 w-4 text-amber-300' : 'h-4 w-4 text-amber-600'} />
-                <span>{t('hud.leagueTitle')}</span>
-              </div>
-              <p className={isGameSkin ? 'mt-0.5 text-xs text-amber-100' : 'mt-0.5 text-xs text-slate-600'}>
-                {t(`ranks.${profile?.rankTier ?? 'GOLD'}`)} · {(profile?.xp ?? 0).toLocaleString()} XP
-              </p>
-            </div>
-            <span
+          {isLearner && (
+            <div
               className={
                 isGameSkin
-                  ? 'rounded-xl bg-amber-300 px-2.5 py-1 font-display text-xs font-bold text-amber-950'
-                  : 'rounded-md bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#0056D2]'
+                  ? 'flex items-center justify-between rounded-2xl border border-amber-300/50 bg-amber-400/20 p-4 backdrop-blur'
+                  : 'flex items-center justify-between rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-4'
               }
             >
-              #{profile?.leaderboardRank ?? 1}
-            </span>
-          </div>
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-bold">
+                  <Award className={isGameSkin ? 'h-4 w-4 text-amber-300' : 'h-4 w-4 text-amber-600'} />
+                  <span>{t('hud.leagueTitle')}</span>
+                </div>
+                <p className={isGameSkin ? 'mt-0.5 text-xs text-amber-100' : 'mt-0.5 text-xs text-slate-600'}>
+                  {t(`ranks.${profile?.rankTier ?? 'BRONZE'}`)} · {(profile?.xp ?? 0).toLocaleString()} XP
+                </p>
+              </div>
+              <span
+                className={
+                  isGameSkin
+                    ? 'rounded-xl bg-amber-300 px-2.5 py-1 font-display text-xs font-bold text-amber-950'
+                    : 'rounded-md bg-[#EFF6FF] px-2.5 py-1 text-xs font-semibold text-[#0056D2]'
+                }
+              >
+                #{profile?.leaderboardRank ?? 1}
+              </span>
+            </div>
+          )}
         </div>
       </motion.section>
 
-      {/* Real-Time Leagues, Daily Login + 1h Active Time Chest & Optional Daily Quests */}
-      <GameWidgetsPanel onOpenQuickRecap={() => setShowRecap(true)} />
+      {/* Real-Time Global League, 7-Day Rolling Daily Rewards + 1h Active Time Chest & General Daily Quests (LEARNER ONLY) */}
+      {isLearner && <GameWidgetsPanel onOpenQuickRecap={() => setShowRecap(true)} />}
 
       {/* Access Code Quest Bar */}
       <GameCard variant="quest" className="p-4 sm:p-5">
@@ -439,7 +442,7 @@ export function DashboardPage() {
                                 pct: course.progressPercentage,
                               })}
                             </span>
-                            {isGameSkin && (
+                            {isLearner && isGameSkin && (
                               <span className="inline-flex items-center gap-0.5 text-amber-600">
                                 <Sparkles className="h-3 w-3" />
                                 +150 XP
@@ -501,7 +504,7 @@ export function DashboardPage() {
           </div>
         )}
       </section>
-      {showRecap && <QuickRecapModal onClose={() => setShowRecap(false)} />}
+      {showRecap && isLearner && <QuickRecapModal onClose={() => setShowRecap(false)} />}
     </main>
   );
 }

@@ -26,10 +26,12 @@ import com.eduflow.gamification.api.GamificationDtos.BossQuestionOption;
 import com.eduflow.gamification.api.GamificationDtos.StoredBossQuestion;
 import com.eduflow.gamification.domain.BossEncounter;
 import com.eduflow.gamification.domain.BossType;
+import com.eduflow.gamification.domain.CourseXp;
 import com.eduflow.gamification.domain.PlayerProfile;
 import com.eduflow.gamification.domain.RankTier;
 import com.eduflow.gamification.domain.UiSkin;
 import com.eduflow.gamification.repository.BossEncounterRepository;
+import com.eduflow.gamification.repository.CourseXpRepository;
 import com.eduflow.gamification.repository.PlayerProfileRepository;
 import com.eduflow.gamification.service.LeaderboardService;
 import com.eduflow.gamification.service.PlayerProfileService;
@@ -44,6 +46,8 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
 
@@ -71,6 +75,7 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
     private final EnrollmentRepository enrollmentRepository;
     private final BossEncounterRepository bossRepository;
     private final PlayerProfileRepository profileRepository;
+    private final CourseXpRepository courseXpRepository;
     private final LeaderboardService leaderboardService;
     private final CurriculumJsonCodec jsonCodec;
     private final ObjectMapper objectMapper;
@@ -86,6 +91,7 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
             EnrollmentRepository enrollmentRepository,
             BossEncounterRepository bossRepository,
             PlayerProfileRepository profileRepository,
+            CourseXpRepository courseXpRepository,
             LeaderboardService leaderboardService,
             CurriculumJsonCodec jsonCodec,
             ObjectMapper objectMapper
@@ -100,6 +106,7 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
         this.enrollmentRepository = enrollmentRepository;
         this.bossRepository = bossRepository;
         this.profileRepository = profileRepository;
+        this.courseXpRepository = courseXpRepository;
         this.leaderboardService = leaderboardService;
         this.jsonCodec = jsonCodec;
         this.objectMapper = objectMapper;
@@ -113,31 +120,38 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
             return;
         }
 
-        User learner1 = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner@eduflow.dev").orElse(null);
-        User learner2 = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner2@eduflow.dev").orElse(null);
+        User advancedLearner = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner@eduflow.dev").orElse(null);
+        User freshLearner = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "fresh@eduflow.dev").orElse(null);
         User instructor = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "instructor@eduflow.dev").orElse(null);
         User manager = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "manager@eduflow.dev").orElse(null);
-        if (learner1 == null || instructor == null) {
+        if (advancedLearner == null || instructor == null) {
             return;
         }
 
-        seedPlayerProfiles(mainEst.getId(), learner1, learner2, instructor, manager);
-        seedPlSqlMasteryCourse(mainEst.getId(), learner1, learner2, instructor);
+        seedPlayerProfiles(mainEst.getId(), advancedLearner, freshLearner, instructor, manager);
+        seedPlSqlMasteryCourse(mainEst.getId());
         seedBossesForExistingCourses(mainEst.getId());
+        seedInitialCourseXp(mainEst.getId(), advancedLearner);
     }
 
-    private void seedPlayerProfiles(UUID estId, User learner1, User learner2, User instructor, User manager) {
-        ensureProfile(estId, learner1.getId(), 1450L, 180, "explorer-1", List.of("FIRST_LESSON_STEP", "DAILY_EXPLORER"));
-        if (learner2 != null) {
-            ensureProfile(estId, learner2.getId(), 1820L, 240, "scholar-2", List.of("FIRST_LESSON_STEP", "CHAPTER_BOSS_SLAYER"));
+    private void seedPlayerProfiles(UUID estId, User advancedLearner, User freshLearner, User instructor, User manager) {
+        LocalDate yesterday = LocalDate.now(ZoneOffset.UTC).minusDays(1);
+        ensureLearnerProfile(estId, advancedLearner.getId(), 1450L, 180, "explorer-1",
+                List.of("FIRST_LESSON_STEP", "DAILY_EXPLORER"), 3, 3, yesterday);
+        if (freshLearner != null) {
+            ensureLearnerProfile(estId, freshLearner.getId(), 0L, 0, "scholar-2", List.of(), 0, 0, null);
         }
-        ensureProfile(estId, instructor.getId(), 3680L, 520, "guild-master", List.of("GUILD_MENTOR", "COURSE_CITADEL_CHAMPION"));
+        // Strictly remove non-learner staff accounts from global Redis leaderboard if present from earlier phases
+        leaderboardService.removeFromGlobalLeaderboard(instructor.getId());
         if (manager != null) {
-            ensureProfile(estId, manager.getId(), 2240L, 310, "architect-1", List.of("CURRICULUM_ARCHITECT"));
+            leaderboardService.removeFromGlobalLeaderboard(manager.getId());
         }
     }
 
-    private void ensureProfile(UUID estId, UUID userId, long xp, int coins, String avatarId, List<String> badges) {
+    private void ensureLearnerProfile(
+            UUID estId, UUID userId, long xp, int coins, String avatarId,
+            List<String> badges, int streak, int cycleDay, LocalDate lastDailyClaim
+    ) {
         PlayerProfile profile = profileRepository.findByUserId(userId).orElseGet(() -> {
             PlayerProfile p = new PlayerProfile();
             p.setEstablishmentId(estId);
@@ -149,46 +163,26 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
             p.setAvatarId(avatarId);
             p.setCoins(coins);
             p.setBadgesJson(objectMapper.writeValueAsString(badges));
+            p.setLoginStreak(streak);
+            p.setLongestStreak(streak);
+            p.setCycleDay(cycleDay);
+            p.setLastDailyLoginClaimDate(lastDailyClaim);
             return profileRepository.save(p);
         });
         leaderboardService.updateScore(estId, userId, profile.getXp(), profile.getRankTier());
     }
 
-    private void seedPlSqlMasteryCourse(UUID estId, User learner1, User learner2, User instructor) {
-        if (courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(estId, "PLSQL101").isPresent()) {
+    private void seedPlSqlMasteryCourse(UUID estId) {
+        Course plsql = courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(estId, "PLSQL101")
+                .orElse(null);
+        if (plsql == null) {
+            return;
+        }
+        if (!moduleRepository.findAllByCourseIdOrderByOrderIndexAsc(plsql.getId()).isEmpty()) {
             return;
         }
 
-        log.info("Seeding Phase 3 'PL/SQL Mastery' 5-chapter adventure course & bosses...");
-
-        UUID sem1Id = courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(estId, "CS101")
-                .map(Course::getSemesterId)
-                .orElseGet(() -> semesterRepository.findAll().stream().findFirst().map(Semester::getId).orElse(null));
-
-        Course plsql = new Course();
-        plsql.setEstablishmentId(estId);
-        plsql.setSemesterId(sem1Id);
-        plsql.setStableKey("PLSQL101");
-        plsql.setVersionNumber(1);
-        plsql.setCode("PLSQL-101");
-        plsql.setTitle("PL/SQL Mastery");
-        plsql.setDescription("Master Oracle PL/SQL across 5 adventure chapters: anonymous blocks, cursors, packages, triggers, and high-speed bulk collections—each guarded by a Chapter Boss.");
-        plsql.setLanguage("en");
-        plsql.setPublicationStatus(PublicationStatus.PUBLISHED);
-        plsql.setMaxCapacity(60);
-        plsql.setAccessCode("PLSQL2026");
-        plsql.setGamificationConfigJson(jsonCodec.writeGamificationConfig(GamificationConfig.fullGame()));
-        plsql.setInstructorId(instructor.getId());
-        plsql.setPublishedAt(Instant.now());
-        plsql = courseRepository.save(plsql);
-
-        // Enroll learner1 and learner2 so PL/SQL Mastery is immediately playable on localhost
-        UUID groupAId = groupRepository.findAllByEstablishmentIdOrderByCodeAsc(estId).stream()
-                .findFirst().map(StudentGroup::getId).orElse(null);
-        enrollIfMissing(estId, learner1.getId(), plsql.getId(), groupAId);
-        if (learner2 != null) {
-            enrollIfMissing(estId, learner2.getId(), plsql.getId(), null);
-        }
+        log.info("Seeding 'PL/SQL' 5-chapter adventure path (25 lessons, 5 Chapter Bosses, 1 Final Boss)...");
 
         // === CHAPTER 1: PL/SQL Block Architecture & Variables ===
         CourseModule ch1 = createModule(estId, plsql.getId(), "PLSQL-CH1",
@@ -536,48 +530,96 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
     }
 
     private void seedBossesForExistingCourses(UUID estId) {
-        // Seed a Chapter Boss & Final Boss for CS101, CS102, CS103 if they don't have bosses yet
-        seedSingleModuleCourseBoss(estId, "CS101",
+        seedSingleModuleCourseBoss(estId, "ALGO101",
                 "Complexity Guardian", "Master of Big-O & Graph Traversal", "emerald", "⚔️",
                 List.of(
-                        q("cs101-q1", "What is the average-case lookup time complexity of a hash table?",
+                        q("algo-q1", "What is the average-case lookup time complexity of a hash table?",
                                 List.of(o("a", "O(1)"), o("b", "O(n)"), o("c", "O(n log n)")),
                                 "a", "EASY", "Hash tables achieve O(1) average lookup via direct bucket indexing."),
-                        q("cs101-q2", "Which data structure powers Breadth-First Search (BFS)?",
+                        q("algo-q2", "Which data structure powers Breadth-First Search (BFS)?",
                                 List.of(o("a", "FIFO Queue"), o("b", "LIFO Stack"), o("c", "Min-Heap")),
                                 "a", "EASY", "BFS explores level by level using a FIFO queue."),
-                        q("cs101-q3", "What graph property is required for a valid topological sort?",
+                        q("algo-q3", "What graph property is required for a valid topological sort?",
                                 List.of(o("a", "Directed Acyclic Graph (DAG)"), o("b", "Complete undirected graph"), o("c", "Negative edge weights")),
                                 "a", "MEDIUM", "Cycles prevent a linear dependency ordering, so only DAGs can be topologically sorted.")
                 ));
 
-        seedSingleModuleCourseBoss(estId, "CS102",
-                "Gardien ACID & 3FN", "Boss du Chapitre SQL & PostgreSQL", "sky", "🛡️",
+        seedSingleModuleCourseBoss(estId, "C101",
+                "Pointer Sentinel", "Guardian of Stack & Heap Memory", "sky", "🛡️",
                 List.of(
-                        q("cs102-q1", "Quelle forme normale élimine les dépendances transitives ?",
-                                List.of(o("a", "3FN"), o("b", "1FN"), o("c", "0FN")),
-                                "a", "EASY", "La 3e forme normale (3FN) supprime les dépendances transitives."),
-                        q("cs102-q2", "Que signifie le « I » dans ACID ?",
-                                List.of(o("a", "Isolation"), o("b", "Indexation"), o("c", "Intégrité")),
-                                "a", "EASY", "ACID : Atomicité, Cohérence, Isolation, Durabilité."),
-                        q("cs102-q3", "Dans PostgreSQL, quel mécanisme empêche les lectures de bloquer les écritures ?",
-                                List.of(o("a", "MVCC"), o("b", "FULL LOCK"), o("c", "ROLLBACK")),
-                                "a", "MEDIUM", "MVCC (Multi-Version Concurrency Control) isole les instantanés de lecture.")
+                        q("c-q1", "Which C standard library function releases dynamically allocated heap memory?",
+                                List.of(o("a", "free()"), o("b", "delete()"), o("c", "release()")),
+                                "a", "EASY", "Every malloc/calloc allocation in C must be released with free()."),
+                        q("c-q2", "What is `a[i]` equivalent to in C pointer arithmetic?",
+                                List.of(o("a", "*(a + i)"), o("b", "&a + i"), o("c", "*a + i")),
+                                "a", "EASY", "Array subscripting a[i] is defined as *(a + i)."),
+                        q("c-q3", "What does `malloc` return when memory allocation fails?",
+                                List.of(o("a", "NULL"), o("b", "-1"), o("c", "0xFF")),
+                                "a", "MEDIUM", "malloc returns NULL on allocation failure, so callers should always check before dereferencing.")
                 ));
 
-        seedSingleModuleCourseBoss(estId, "CS103",
-                "Kernel & TLS Mastery Check", "Module Mastery Verification (Simple Academic Mode)", "slate", "🎯",
+        seedSingleModuleCourseBoss(estId, "JAVA101",
+                "JVM Architect", "Keeper of Records, Generics & Streams", "amber", "☕",
                 List.of(
-                        q("cs103-q1", "Which Linux kernel feature enforces CPU and memory limits on containers?",
-                                List.of(o("a", "cgroups"), o("b", "cron"), o("c", "iptables")),
-                                "a", "EASY", "Control groups (cgroups) meter and limit CPU, memory, and I/O resources."),
-                        q("cs103-q2", "Which kernel feature isolates PID, network, and mount trees for a container?",
-                                List.of(o("a", "Namespaces"), o("b", "Swap"), o("c", "Inodes")),
-                                "a", "EASY", "Linux namespaces isolate process, network, and filesystem views."),
-                        q("cs103-q3", "What does TLS primarily provide for HTTP traffic?",
-                                List.of(o("a", "Encryption in transit and server identity authentication"), o("b", "Database normalization"), o("c", "Memory garbage collection")),
-                                "a", "MEDIUM", "TLS encrypts traffic and verifies server certificates.")
+                        q("java-q1", "Which Java keyword declares an immutable data carrier class concisely?",
+                                List.of(o("a", "record"), o("b", "struct"), o("c", "tuple")),
+                                "a", "EASY", "Java records generate constructors, accessors, equals, hashCode, and toString automatically."),
+                        q("java-q2", "Which collection provides average O(1) key-value lookup?",
+                                List.of(o("a", "HashMap"), o("b", "LinkedList"), o("c", "ArrayDeque")),
+                                "a", "EASY", "HashMap offers O(1) average lookup when hashCode and equals are well-behaved."),
+                        q("java-q3", "Do Java Stream operations mutate the underlying source collection?",
+                                List.of(o("a", "No, streams produce a new result without mutating the source"), o("b", "Yes, always in place"), o("c", "Only for Set")),
+                                "a", "MEDIUM", "Streams are designed for non-interfering declarative pipelines.")
                 ));
+
+        seedSingleModuleCourseBoss(estId, "PY101",
+                "Pythonic Oracle", "Master of Comprehensions & Containers", "violet", "🐍",
+                List.of(
+                        q("py-q1", "Which built-in Python sequence type is immutable?",
+                                List.of(o("a", "tuple"), o("b", "list"), o("c", "bytearray")),
+                                "a", "EASY", "Tuples are immutable sequences in Python."),
+                        q("py-q2", "What is the average membership check complexity of `x in my_set`?",
+                                List.of(o("a", "O(1)"), o("b", "O(n)"), o("c", "O(n^2)")),
+                                "a", "EASY", "Python sets and dicts use hash tables for average O(1) lookup."),
+                        q("py-q3", "Why should you use `with open(...) as f:` when reading files?",
+                                List.of(o("a", "It guarantees the file is closed automatically even on exceptions"), o("b", "It skips disk I/O"), o("c", "It disables UTF-8")),
+                                "a", "MEDIUM", "Context managers ensure deterministic cleanup via __exit__.")
+                ));
+
+        seedSingleModuleCourseBoss(estId, "SQL101",
+                "ACID & 3NF Guardian", "Master of Relational SQL & Indexes", "rose", "🗄️",
+                List.of(
+                        q("sql-q1", "Which normal form eliminates transitive dependencies on non-key columns?",
+                                List.of(o("a", "3NF"), o("b", "1NF"), o("c", "0NF")),
+                                "a", "EASY", "Third Normal Form (3NF) removes transitive dependencies."),
+                        q("sql-q2", "What does the 'I' in ACID stand for?",
+                                List.of(o("a", "Isolation"), o("b", "Indexing"), o("c", "Integrity")),
+                                "a", "EASY", "ACID stands for Atomicity, Consistency, Isolation, Durability."),
+                        q("sql-q3", "Which clause filters aggregated groups produced by GROUP BY?",
+                                List.of(o("a", "HAVING"), o("b", "WHERE"), o("c", "ORDER BY")),
+                                "a", "MEDIUM", "WHERE filters rows before grouping; HAVING filters grouped aggregates.")
+                ));
+    }
+
+    private void seedInitialCourseXp(UUID estId, User advancedLearner) {
+        String[] completedKeys = {"ALGO101", "C101", "JAVA101", "PY101", "SQL101"};
+        long[] xpAmounts = {320L, 260L, 310L, 270L, 290L};
+        for (int i = 0; i < completedKeys.length; i++) {
+            final long xp = xpAmounts[i];
+            courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(estId, completedKeys[i])
+                    .ifPresent(course -> {
+                        CourseXp row = courseXpRepository.findByCourseIdAndUserId(course.getId(), advancedLearner.getId())
+                                .orElseGet(() -> {
+                                    CourseXp fresh = new CourseXp();
+                                    fresh.setEstablishmentId(estId);
+                                    fresh.setCourseId(course.getId());
+                                    fresh.setUserId(advancedLearner.getId());
+                                    fresh.setXp(xp);
+                                    return courseXpRepository.save(fresh);
+                                });
+                        leaderboardService.updateCourseScore(course.getId(), advancedLearner.getId(), row.getXp());
+                    });
+        }
     }
 
     private void seedSingleModuleCourseBoss(

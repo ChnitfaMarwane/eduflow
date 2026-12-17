@@ -109,6 +109,46 @@ class PrerequisiteEvaluatorTest {
     }
 
     @Test
+    @DisplayName("Evaluates exact PL/SQL compound rule: (ALGO OR C OR JAVA OR PYTHON) AND SQL")
+    void evaluatesExactPlSqlCompoundPrerequisite() {
+        PrerequisiteRule plsqlRule = new AndRule(List.of(
+                new OrRule(List.of(
+                        new ActivityCompletedRule("ALGO101", "Algorithm Fundamentals"),
+                        new ActivityCompletedRule("C101", "C - Programming Fundamentals"),
+                        new ActivityCompletedRule("JAVA101", "Java - Programming Fundamentals"),
+                        new ActivityCompletedRule("PY101", "Python - Programming Fundamentals")
+                )),
+                new ActivityCompletedRule("SQL101", "SQL")
+        ));
+
+        // Fresh learner (completed none) => LOCKED
+        var fresh = evaluator.evaluate(plsqlRule, new LearnerEvaluationContext(Set.of(), Map.of(), fixedNow));
+        assertThat(fresh.satisfied()).isFalse();
+        assertThat(fresh.expression()).isEqualTo("(ALGO101 OR C101 OR JAVA101 OR PY101) AND SQL101");
+
+        // Only SQL completed => LOCKED
+        var sqlOnly = evaluator.evaluate(plsqlRule, new LearnerEvaluationContext(Set.of("SQL101"), Map.of(), fixedNow));
+        assertThat(sqlOnly.satisfied()).isFalse();
+
+        // Only Python completed (no SQL) => LOCKED
+        var pyOnly = evaluator.evaluate(plsqlRule, new LearnerEvaluationContext(Set.of("PY101"), Map.of(), fixedNow));
+        assertThat(pyOnly.satisfied()).isFalse();
+
+        // Any 1 fundamentals + SQL => UNLOCKED
+        assertThat(evaluator.evaluate(plsqlRule, new LearnerEvaluationContext(Set.of("ALGO101", "SQL101"), Map.of(), fixedNow)).satisfied()).isTrue();
+        assertThat(evaluator.evaluate(plsqlRule, new LearnerEvaluationContext(Set.of("C101", "SQL101"), Map.of(), fixedNow)).satisfied()).isTrue();
+        assertThat(evaluator.evaluate(plsqlRule, new LearnerEvaluationContext(Set.of("JAVA101", "SQL101"), Map.of(), fixedNow)).satisfied()).isTrue();
+        assertThat(evaluator.evaluate(plsqlRule, new LearnerEvaluationContext(Set.of("PY101", "SQL101"), Map.of(), fixedNow)).satisfied()).isTrue();
+
+        // Advanced learner (all 5 passed) => UNLOCKED
+        var advanced = evaluator.evaluate(
+                plsqlRule,
+                new LearnerEvaluationContext(Set.of("ALGO101", "C101", "JAVA101", "PY101", "SQL101"), Map.of(), fixedNow)
+        );
+        assertThat(advanced.satisfied()).isTrue();
+    }
+
+    @Test
     @DisplayName("Guards against excessive nesting depth")
     void rejectsExcessiveNestingDepth() {
         PrerequisiteRule deep = new ActivityCompletedRule("A", "A");

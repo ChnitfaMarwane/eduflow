@@ -6,6 +6,7 @@ import com.eduflow.gamification.api.GamificationDtos.BossBattleStartResponse;
 import com.eduflow.gamification.api.GamificationDtos.BossBattleSubmitRequest;
 import com.eduflow.gamification.api.GamificationDtos.BossBattleSubmitResponse;
 import com.eduflow.gamification.api.GamificationDtos.CourseAdventureMapResponse;
+import com.eduflow.gamification.api.GamificationDtos.CourseLeaderboardResponse;
 import com.eduflow.gamification.api.GamificationDtos.DailyQuestResponse;
 import com.eduflow.gamification.api.GamificationDtos.HeartbeatRequest;
 import com.eduflow.gamification.api.GamificationDtos.HeartbeatResponse;
@@ -73,13 +74,23 @@ public class GamificationController {
     }
 
     @GetMapping("/leaderboard")
-    @Operation(summary = "Get real-time League Leaderboard backed by Redis Sorted Sets")
+    @Operation(summary = "Get real-time Global League Leaderboard backed by Redis Sorted Set (leaderboard:global)")
     public LeaderboardResponse getLeaderboard(
             @RequestParam(defaultValue = "ALL") String tier,
             @RequestParam(defaultValue = "20") int limit
     ) {
         AuthenticatedUser principal = SecurityUtils.currentUser();
         return leaderboardService.getLeaderboard(principal.establishmentId(), principal.userId(), tier, limit);
+    }
+
+    @GetMapping("/courses/{courseId}/leaderboard")
+    @Operation(summary = "Get real-time Local Course Leaderboard backed by Redis Sorted Set (leaderboard:course:{courseId})")
+    public CourseLeaderboardResponse getCourseLeaderboard(
+            @PathVariable UUID courseId,
+            @RequestParam(defaultValue = "20") int limit
+    ) {
+        AuthenticatedUser principal = SecurityUtils.currentUser();
+        return leaderboardService.getCourseLeaderboard(principal.establishmentId(), courseId, principal.userId(), limit);
     }
 
     @GetMapping("/rewards/status")

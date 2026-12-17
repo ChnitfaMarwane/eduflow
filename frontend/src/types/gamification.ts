@@ -3,7 +3,12 @@ import type { UiSkin } from '../context/ThemeModeContext';
 
 export type RankTier = 'BRONZE' | 'SILVER' | 'GOLD' | 'DIAMOND';
 export type BossType = 'CHAPTER_BOSS' | 'FINAL_BOSS';
-export type QuestType = 'COMPLETE_LESSON' | 'DEFEAT_BOSS' | 'ACTIVE_MINUTES' | 'QUICK_RECAP';
+export type QuestType =
+  | 'COMPLETE_LESSON'
+  | 'DEFEAT_BOSS'
+  | 'ACTIVE_MINUTES'
+  | 'QUICK_RECAP'
+  | 'PRACTICE_QUESTIONS';
 export type CompletionSource = 'STANDARD' | 'COMPLETED_BY_BOSS_SKIP';
 
 export interface PlayerProfile {
@@ -19,6 +24,9 @@ export interface PlayerProfile {
   coins: number;
   badges: string[];
   leaderboardRank: number;
+  loginStreak: number;
+  longestStreak: number;
+  cycleDay: number;
 }
 
 export interface LeaderboardEntry {
@@ -40,11 +48,35 @@ export interface LeaderboardResponse {
   entries: LeaderboardEntry[];
 }
 
+export interface CourseLeaderboardResponse {
+  courseId: string;
+  courseCode: string;
+  courseTitle: string;
+  myRank: number;
+  myCourseXp: number;
+  entries: LeaderboardEntry[];
+}
+
+export interface DailyCycleRewardItem {
+  day: number;
+  xp: number;
+  coins: number;
+  badge: string | null;
+  megaChest: boolean;
+  claimed: boolean;
+  current: boolean;
+}
+
 export interface RewardsStatus {
   todayUtc: string;
   dailyLoginClaimed: boolean;
   dailyLoginXp: number;
   dailyLoginCoins: number;
+  dailyLoginBadge: string | null;
+  loginStreak: number;
+  longestStreak: number;
+  cycleDay: number;
+  cycleRewards: DailyCycleRewardItem[];
   activeMinutesToday: number;
   activeHourTargetMinutes: number;
   activeHourUnlocked: boolean;

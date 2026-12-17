@@ -1,5 +1,6 @@
 package com.eduflow.gamification.service;
 
+import com.eduflow.auth.domain.Role;
 import com.eduflow.auth.security.AuthenticatedUser;
 import com.eduflow.common.error.ApiException;
 import com.eduflow.common.error.ResourceNotFoundException;
@@ -455,17 +456,18 @@ public class BossProgressionService {
             // Refresh enrollment completion if all course lessons are now complete
             progressService.refreshCourseEnrollmentCompletion(principal.establishmentId(), principal.userId(), course);
 
-            // Compute XP & coins (respecting course gamificationConfig)
-            if (cfg.enabled() && cfg.xpEnabled()) {
+            // Compute XP & coins (respecting course gamificationConfig; strictly LEARNER only)
+            if (principal.role() == Role.LEARNER && cfg.enabled() && cfg.xpEnabled()) {
                 int baseXp = alreadyDefeatedBefore ? Math.max(30, boss.getXpReward() / 3) : boss.getXpReward();
                 int fastTrackXp = (!alreadyDefeatedBefore && fastTrackSkip) ? boss.getFastTrackBonusXp() : 0;
                 int ambushXp = ambushCorrect ? AMBUSH_CRITICAL_BONUS_XP : 0;
                 xpAwarded = baseXp + fastTrackXp + ambushXp;
                 coinsAwarded = alreadyDefeatedBefore ? Math.max(10, boss.getCoinsReward() / 3) : boss.getCoinsReward();
 
-                profileService.awardRewards(
+                profileService.awardCourseRewards(
                         principal.establishmentId(),
                         principal.userId(),
+                        course.getId(),
                         xpAwarded,
                         coinsAwarded,
                         null
@@ -533,7 +535,8 @@ public class BossProgressionService {
                 boss.getBossType().name() + ":" + boss.getId(),
                 scorePct,
                 victory,
-                true
+                true,
+                totalQuestions + (ambushTriggered ? 1 : 0)
         ));
 
         PlayerProfileResponse updatedProfile = profileService.getProfileResponse(principal);

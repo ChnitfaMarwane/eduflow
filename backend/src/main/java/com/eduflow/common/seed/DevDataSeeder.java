@@ -27,9 +27,7 @@ import com.eduflow.curriculum.domain.Semester;
 import com.eduflow.curriculum.prerequisite.PrerequisiteRule;
 import com.eduflow.curriculum.prerequisite.PrerequisiteRule.ActivityCompletedRule;
 import com.eduflow.curriculum.prerequisite.PrerequisiteRule.AndRule;
-import com.eduflow.curriculum.prerequisite.PrerequisiteRule.MinScoreRule;
 import com.eduflow.curriculum.prerequisite.PrerequisiteRule.OrRule;
-import com.eduflow.curriculum.prerequisite.PrerequisiteRule.UnlockDateRule;
 import com.eduflow.curriculum.repository.CourseModuleRepository;
 import com.eduflow.curriculum.repository.CourseRepository;
 import com.eduflow.curriculum.repository.CurriculumRepository;
@@ -50,16 +48,24 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 /**
- * Idempotent development data seeder showcasing:
- * - 5 roles (LEARNER, INSTRUCTOR, PEDAGOGICAL_MANAGER, PROCTOR, ADMIN)
- * - Strict multi-tenant isolation (2 establishments) & instructor group isolation (2 groups)
- * - Versioned curricula (v1 PUBLISHED + v2 DRAFT)
- * - Independent instructor-selected course languages (English & French courses side by side)
- * - Per-course gamification toggle (Game Mode vs Simple Academic Mode)
- * - Compound prerequisites: A AND (B OR C), MIN_SCORE, and UNLOCK_DATE
+ * Idempotent & reconciling development data seeder for the clean 6-course testing catalog:
+ * 1. Algorithm Fundamentals (ALGO101)
+ * 2. C - Programming Fundamentals (C101)
+ * 3. Java - Programming Fundamentals (JAVA101)
+ * 4. Python - Programming Fundamentals (PY101)
+ * 5. SQL (SQL101)
+ * 6. PL/SQL (PLSQL101 — seeded with 5 chapters × 5 steps + bosses in Phase3DevDataSeeder)
+ *
+ * Compound PL/SQL Prerequisite:
+ *   (ALGO101 OR C101 OR JAVA101 OR PY101) AND SQL101
+ *
+ * Two Learner Test Accounts:
+ * - Advanced Test Learner (learner@eduflow.dev): passed all 5 prerequisites, NOT PL/SQL (ready to play).
+ * - Fresh Test Learner (fresh@eduflow.dev): completed NONE (PL/SQL strictly locked).
  */
 @Component
 @Order(1)
@@ -67,7 +73,11 @@ import java.util.UUID;
 public class DevDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DevDataSeeder.class);
-    private static final String DEV_PASSWORD = "EduFlow2026!";
+    public static final String DEV_PASSWORD = "EduFlow2026!";
+
+    public static final Set<String> CANONICAL_COURSE_KEYS = Set.of(
+            "ALGO101", "C101", "JAVA101", "PY101", "SQL101", "PLSQL101"
+    );
 
     private final EstablishmentRepository establishmentRepository;
     private final UserRepository userRepository;
@@ -122,12 +132,6 @@ public class DevDataSeeder implements ApplicationRunner {
         Establishment mainEst = establishmentRepository.findByCode("EDUFLOW-MAIN")
                 .orElseThrow(() -> new IllegalStateException("Default establishment EDUFLOW-MAIN missing"));
 
-        if (userRepository.existsByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner@eduflow.dev")) {
-            log.info("Phase 1 dev seed data already present — skipping.");
-            return;
-        }
-
-        log.info("Seeding EduFlow Phase 1 development data...");
         String encodedPassword = passwordEncoder.encode(DEV_PASSWORD);
 
         // Secondary establishment for multi-tenant isolation verification
@@ -140,212 +144,258 @@ public class DevDataSeeder implements ApplicationRunner {
             return establishmentRepository.save(est);
         });
 
-        // 5 Roles in EDUFLOW-MAIN
-        User learner1 = createUser(mainEst.getId(), "learner@eduflow.dev", "Amine Benali", Role.LEARNER, "en", encodedPassword);
-        User learner2 = createUser(mainEst.getId(), "learner2@eduflow.dev", "Claire Moreau", Role.LEARNER, "fr", encodedPassword);
-        User instructor = createUser(mainEst.getId(), "instructor@eduflow.dev", "Dr. Sarah Jenkins", Role.INSTRUCTOR, "en", encodedPassword);
-        User manager = createUser(mainEst.getId(), "manager@eduflow.dev", "Prof. Karim Mansouri", Role.PEDAGOGICAL_MANAGER, "fr", encodedPassword);
-        createUser(mainEst.getId(), "proctor@eduflow.dev", "Nadia Laurent", Role.PROCTOR, "en", encodedPassword);
-        createUser(mainEst.getId(), "admin@eduflow.dev", "Alex Rivera", Role.ADMIN, "en", encodedPassword);
+        // Core accounts in EDUFLOW-MAIN (idempotent)
+        User advancedLearner = ensureUser(mainEst.getId(), "learner@eduflow.dev", "Amine Benali", Role.LEARNER, "en", encodedPassword);
+        User freshLearner = ensureUser(mainEst.getId(), "fresh@eduflow.dev", "Claire Moreau", Role.LEARNER, "fr", encodedPassword);
+        User instructor = ensureUser(mainEst.getId(), "instructor@eduflow.dev", "Dr. Sarah Jenkins", Role.INSTRUCTOR, "en", encodedPassword);
+        User manager = ensureUser(mainEst.getId(), "manager@eduflow.dev", "Prof. Karim Mansouri", Role.PEDAGOGICAL_MANAGER, "fr", encodedPassword);
+        ensureUser(mainEst.getId(), "proctor@eduflow.dev", "Nadia Laurent", Role.PROCTOR, "en", encodedPassword);
+        ensureUser(mainEst.getId(), "admin@eduflow.dev", "Alex Rivera", Role.ADMIN, "en", encodedPassword);
 
         // User in secondary tenant
-        createUser(secondaryEst.getId(), "other@techinst.dev", "Lucas Meyer", Role.LEARNER, "en", encodedPassword);
+        ensureUser(secondaryEst.getId(), "other@techinst.dev", "Lucas Meyer", Role.LEARNER, "en", encodedPassword);
 
         // Student groups (Instructor assigned ONLY to CS-2026-A, NOT CS-2026-B)
-        StudentGroup groupA = createGroup(mainEst.getId(), "CS-2026-A", "Computer Science Cohort A", "2026-2027");
-        StudentGroup groupB = createGroup(mainEst.getId(), "CS-2026-B", "Computer Science Cohort B", "2026-2027");
-        addMember(groupA.getId(), learner1.getId());
-        addMember(groupB.getId(), learner2.getId());
-        assignInstructor(groupA.getId(), instructor.getId());
+        StudentGroup groupA = ensureGroup(mainEst.getId(), "CS-2026-A", "Computer Science Cohort A", "2026-2027");
+        StudentGroup groupB = ensureGroup(mainEst.getId(), "CS-2026-B", "Computer Science Cohort B", "2026-2027");
+        ensureMember(groupA.getId(), advancedLearner.getId());
+        ensureMember(groupB.getId(), freshLearner.getId());
+        ensureInstructor(groupA.getId(), instructor.getId());
 
-        // Curriculum v1 (PUBLISHED) + v2 (DRAFT)
-        Curriculum csDiplomaV1 = createCurriculum(
-                mainEst.getId(),
-                "DIPLOMA-CS",
-                1,
-                "B.Sc. Software & Distributed Systems Engineering",
-                "Official 2-semester diploma curriculum combining English and French-authored modules with compound prerequisites.",
-                PublicationStatus.PUBLISHED,
-                manager.getId()
-        );
-        createCurriculum(
-                mainEst.getId(),
-                "DIPLOMA-CS",
-                2,
-                "B.Sc. Software & Distributed Systems Engineering (2027 Draft)",
-                "Draft next-year curriculum revision visible only to curriculum authors and managers.",
-                PublicationStatus.DRAFT,
-                manager.getId()
-        );
+        // Reconcile leftover old demo courses (e.g., CS101, CS102, CS103, CS201, CS202, CS203)
+        List<Course> existingCourses = courseRepository.findAllByEstablishmentIdOrderByCodeAscVersionNumberDesc(mainEst.getId());
+        List<Course> obsoleteCourses = existingCourses.stream()
+                .filter(c -> !CANONICAL_COURSE_KEYS.contains(c.getStableKey()))
+                .toList();
+        if (!obsoleteCourses.isEmpty()) {
+            log.info("Cleaning {} obsolete demo courses from EDUFLOW-MAIN catalog...", obsoleteCourses.size());
+            courseRepository.deleteAll(obsoleteCourses);
+            courseRepository.flush();
+        }
 
-        Semester sem1 = createSemester(mainEst.getId(), csDiplomaV1.getId(), "S1-FOUNDATIONS", "Semester 1 — Core Foundations", 1);
-        Semester sem2 = createSemester(mainEst.getId(), csDiplomaV1.getId(), "S2-SYSTEMS", "Semester 2 — Systems & Architecture", 2);
+        // Curriculum v1 (PUBLISHED)
+        Curriculum csDiplomaV1 = curriculumRepository
+                .findAllByEstablishmentIdOrderByStableKeyAscVersionNumberDesc(mainEst.getId())
+                .stream()
+                .filter(c -> "DIPLOMA-CS".equals(c.getStableKey()) && c.getVersionNumber() == 1)
+                .findFirst()
+                .orElseGet(() -> createCurriculum(
+                        mainEst.getId(),
+                        "DIPLOMA-CS",
+                        1,
+                        "B.Sc. Computer Science & Database Engineering",
+                        "Clean 6-course testing curriculum showcasing compound prerequisites and Boss Adventure progression.",
+                        PublicationStatus.PUBLISHED,
+                        manager.getId()
+                ));
 
-        // --- Semester 1 Courses ---
-        Course cs101 = createCourse(
-                mainEst.getId(), sem1.getId(), "CS101", 1, "CS-101",
-                "Foundations of Algorithms & Data Structures",
-                "Complexity analysis, trees, graphs, and dynamic programming written in English.",
-                "en", PublicationStatus.PUBLISHED, 30, "ALGO2026",
+        Semester sem1 = ensureSemester(mainEst.getId(), csDiplomaV1.getId(), "S1-FOUNDATIONS", "Semester 1 — Programming & SQL Foundations", 1);
+        Semester sem2 = ensureSemester(mainEst.getId(), csDiplomaV1.getId(), "S2-ADVANCED-DB", "Semester 2 — Advanced Procedural Databases", 2);
+
+        // 1. Algorithm Fundamentals
+        Course algo = ensureCourse(
+                mainEst.getId(), sem1.getId(), "ALGO101", 1, "ALGO-101",
+                "Algorithm Fundamentals",
+                "Asymptotic complexity, recursion, trees, graphs, sorting, and dynamic programming.",
+                "en", PublicationStatus.PUBLISHED, 60, "ALGO2026",
                 GamificationConfig.fullGame(), null, instructor.getId()
         );
-        CourseModule cs101Mod1 = createModule(mainEst.getId(), cs101.getId(), "CS101-M1", "Asymptotic Analysis & Linear Structures", "Big-O notation, stacks, queues, and linked lists.", 1, null);
-        Lesson cs101L1 = createLesson(mainEst.getId(), cs101Mod1.getId(), "CS101-L1", "Big-O Complexity & Recurrence Relations",
-                "## Asymptotic Growth\nAnalyze time and space complexity using Master Theorem and recurrence trees.",
+        CourseModule algoMod = ensureModule(mainEst.getId(), algo.getId(), "ALGO101-M1", "Complexity & Core Data Structures", "Big-O analysis, linear structures, and graph traversal.", 1, null);
+        Lesson algoL1 = ensureLesson(mainEst.getId(), algoMod.getId(), "ALGO101-L1", "Big-O Complexity & Recurrences",
+                "## Asymptotic Analysis\nAnalyze worst-case time and space complexity using Big-O notation and recurrence relations.",
                 LessonType.VIDEO, 20, 960,
-                List.of("Big-O bounds worst-case growth rate independently of hardware constants.", "Master Theorem solves divide-and-conquer recurrences T(n) = aT(n/b) + f(n).", "Prefer O(n log n) sorting and O(1) hash lookups under exam peaks."),
+                List.of("Big-O bounds worst-case growth rate independently of hardware constants.", "Master Theorem solves divide-and-conquer recurrences.", "Prefer O(n log n) sorting and O(1) hash lookups under load."),
                 1, null);
-        Lesson cs101L2 = createLesson(mainEst.getId(), cs101Mod1.getId(), "CS101-L2", "Balanced Trees & Graph Traversal (BFS / DFS)",
-                "## Trees & Graphs\nMaster shortest paths, topological sort, and cycle detection for dependency DAGs.",
+        Lesson algoL2 = ensureLesson(mainEst.getId(), algoMod.getId(), "ALGO101-L2", "Trees, Graphs & Topological Sort",
+                "## Graph Traversal\nMaster BFS, DFS, cycle detection, and topological sorting for dependency DAGs.",
                 LessonType.ARTICLE, 25, 0,
-                List.of("BFS finds unweighted shortest paths level by level using a FIFO queue.", "DFS detects cycles in directed graphs via recursion stack states.", "Topological sorting powers prerequisite dependency resolution."),
-                2, new ActivityCompletedRule("CS101-L1", "Big-O Complexity"));
-
-        Course cs102 = createCourse(
-                mainEst.getId(), sem1.getId(), "CS102", 1, "CS-102",
-                "Bases de Données Relationnelles & SQL",
-                "Modélisation entité-association, normalisation 3FN, transactions ACID et optimisation d'index en PostgreSQL.",
-                "fr", PublicationStatus.PUBLISHED, 25, "SQL2026",
-                GamificationConfig.fullGame(), null, instructor.getId()
-        );
-        CourseModule cs102Mod1 = createModule(mainEst.getId(), cs102.getId(), "CS102-M1", "Modélisation, Indexation & Transactions ACID", "Conception robuste de schémas PostgreSQL.", 1, null);
-        Lesson cs102L1 = createLesson(mainEst.getId(), cs102Mod1.getId(), "CS102-L1", "Normalisation (1FN à 3FN) et Clés Étrangères",
-                "## Normalisation Relationnelle\nÉliminez les anomalies d'insertion, de mise à jour et de suppression grâce à la 3e forme normale.",
-                LessonType.VIDEO, 20, 1140,
-                List.of("La 1FN impose des attributs atomiques sans groupes répétitifs.", "La 3FN élimine les dépendances transitives vers des colonnes non-clés.", "Les contraintes d'intégrité référentielle protègent la cohérence académique."),
-                1, null);
-        Lesson cs102L2 = createLesson(mainEst.getId(), cs102Mod1.getId(), "CS102-L2", "Transactions ACID, Isolation & Index B-Tree",
-                "## Transactions & Performances\nComprenez MVCC dans PostgreSQL, les niveaux d'isolation et la lecture d'un EXPLAIN ANALYZE.",
-                LessonType.QUIZ, 30, 0,
-                List.of("ACID garantit Atomicité, Cohérence, Isolation et Durabilité.", "MVCC permet aux lectures de ne jamais bloquer les écritures concurrentes.", "Un index composite suit la règle du préfixe le plus à gauche."),
-                2, new ActivityCompletedRule("CS102-L1", "Normalisation 3FN"));
-
-        Course cs103 = createCourse(
-                mainEst.getId(), sem1.getId(), "CS103", 1, "CS-103",
-                "Linux Systems & Networking Essentials",
-                "Processes, sockets, TLS, DNS, and container primitives — intentionally configured in Simple Academic Mode (gamification OFF).",
-                "en", PublicationStatus.PUBLISHED, 40, "LINUX2026",
-                GamificationConfig.simpleAcademic(), null, instructor.getId()
-        );
-        CourseModule cs103Mod1 = createModule(mainEst.getId(), cs103.getId(), "CS103-M1", "OS Internals & TCP/IP", "Core systems fundamentals.", 1, null);
-        createLesson(mainEst.getId(), cs103Mod1.getId(), "CS103-L1", "Processes, Namespaces & Cgroups",
-                "## Container Primitives\nLearn how Linux namespaces and cgroups isolate workloads cleanly.",
-                LessonType.ARTICLE, 20, 0,
-                List.of("Namespaces isolate PID, network, mount, and user views.", "Cgroups enforce CPU and memory limits per container.", "Non-root container users reduce blast radius in production."),
-                1, null);
-        createLesson(mainEst.getId(), cs103Mod1.getId(), "CS103-L2", "HTTP/2, TLS Handshakes & Reverse Proxies",
-                "## Secure Networking\nUnderstand TLS termination, ACME certificates, and WebSocket upgrades.",
-                LessonType.VIDEO, 25, 1320,
-                List.of("TLS encrypts traffic in transit and authenticates server identity.", "Reverse proxies terminate HTTPS and route stateless replicas.", "WebSockets upgrade an HTTP/1.1 connection for full-duplex sync."),
+                List.of("BFS finds unweighted shortest paths using a FIFO queue.", "DFS detects cycles in directed graphs.", "Topological sorting resolves prerequisite dependency DAGs."),
                 2, null);
 
-        // --- Semester 2 Courses (Compound Prerequisites!) ---
-        PrerequisiteRule cs201Rule = new AndRule(List.of(
-                new ActivityCompletedRule("CS101", "CS-101 Algorithms"),
+        // 2. C - Programming Fundamentals
+        Course cCourse = ensureCourse(
+                mainEst.getId(), sem1.getId(), "C101", 1, "C-101",
+                "C - Programming Fundamentals",
+                "Structured C programming: pointers, memory layout, structs, arrays, and modular compilation.",
+                "en", PublicationStatus.PUBLISHED, 60, "CLANG2026",
+                GamificationConfig.fullGame(), null, instructor.getId()
+        );
+        CourseModule cMod = ensureModule(mainEst.getId(), cCourse.getId(), "C101-M1", "Pointers, Memory & Control Flow", "Master low-level C fundamentals safely.", 1, null);
+        Lesson cL1 = ensureLesson(mainEst.getId(), cMod.getId(), "C101-L1", "Variables, Control Flow & Functions in C",
+                "## Structured C\nUnderstand stack frames, pass-by-value semantics, and header/source separation.",
+                LessonType.ARTICLE, 20, 0,
+                List.of("C passes function arguments by value unless pointers are passed explicitly.", "Header files (.h) declare interfaces while .c files define implementations.", "Always initialize local variables before reading them."),
+                1, null);
+        Lesson cL2 = ensureLesson(mainEst.getId(), cMod.getId(), "C101-L2", "Pointers, Arrays & Dynamic Allocation",
+                "## Memory Management\nUse `malloc`, `calloc`, and `free` without leaks or dangling pointers.",
+                LessonType.PRACTICE, 25, 0,
+                List.of("Every malloc/calloc call must be paired with a corresponding free.", "Array indexing a[i] is equivalent to *(a + i).", "Check for NULL after dynamic allocation before dereferencing."),
+                2, null);
+
+        // 3. Java - Programming Fundamentals
+        Course javaCourse = ensureCourse(
+                mainEst.getId(), sem1.getId(), "JAVA101", 1, "JAVA-101",
+                "Java - Programming Fundamentals",
+                "Object-oriented Java 21: classes, interfaces, collections, generics, streams, and exception handling.",
+                "en", PublicationStatus.PUBLISHED, 60, "JAVA2026",
+                GamificationConfig.fullGame(), null, instructor.getId()
+        );
+        CourseModule javaMod = ensureModule(mainEst.getId(), javaCourse.getId(), "JAVA101-M1", "Object-Oriented Design & Collections", "Core Java 21 OOP principles and Collections API.", 1, null);
+        Lesson javaL1 = ensureLesson(mainEst.getId(), javaMod.getId(), "JAVA101-L1", "Classes, Records & Interfaces in Java 21",
+                "## Modern Java OOP\nModel immutable domain data with `record` types and polymorphic contracts with `interface`.",
+                LessonType.VIDEO, 20, 1020,
+                List.of("Java records generate concise immutable data carriers automatically.", "Program to interfaces (List, Map, Set) rather than concrete classes.", "Sealed classes restrict which subtypes may implement a hierarchy."),
+                1, null);
+        Lesson javaL2 = ensureLesson(mainEst.getId(), javaMod.getId(), "JAVA101-L2", "Collections, Generics & Stream Pipelines",
+                "## Data Processing\nUse `HashMap`, `ArrayList`, and functional Stream pipelines cleanly.",
+                LessonType.PRACTICE, 25, 0,
+                List.of("Generics enforce compile-time type safety on collections.", "HashMap lookup averages O(1) when hashCode and equals are consistent.", "Streams process data declaratively without mutating source collections."),
+                2, null);
+
+        // 4. Python - Programming Fundamentals
+        Course pythonCourse = ensureCourse(
+                mainEst.getId(), sem1.getId(), "PY101", 1, "PY-101",
+                "Python - Programming Fundamentals",
+                "Idiomatic Python 3: dynamic typing, lists/dicts, comprehensions, functions, modules, and scripting.",
+                "en", PublicationStatus.PUBLISHED, 60, "PY2026",
+                GamificationConfig.fullGame(), null, instructor.getId()
+        );
+        CourseModule pyMod = ensureModule(mainEst.getId(), pythonCourse.getId(), "PY101-M1", "Pythonic Data Structures & Functions", "Clean, readable Python programming.", 1, null);
+        Lesson pyL1 = ensureLesson(mainEst.getId(), pyMod.getId(), "PY101-L1", "Lists, Tuples, Sets & Dictionaries",
+                "## Core Python Containers\nPick the right built-in container and write expressive list/dict comprehensions.",
+                LessonType.ARTICLE, 20, 0,
+                List.of("Dictionaries and sets provide average O(1) membership tests.", "Tuples are immutable sequences ideal for fixed structured records.", "Comprehensions express map/filter transformations concisely."),
+                1, null);
+        Lesson pyL2 = ensureLesson(mainEst.getId(), pyMod.getId(), "PY101-L2", "Functions, Modules & Virtual Environments",
+                "## Modular Python\nStructure reusable packages, handle exceptions cleanly, and isolate dependencies.",
+                LessonType.PRACTICE, 20, 0,
+                List.of("Avoid mutable default arguments like def f(items=[]).", "Use context managers (with open(...)) to guarantee resource cleanup.", "Virtual environments isolate project dependencies cleanly."),
+                2, null);
+
+        // 5. SQL
+        Course sqlCourse = ensureCourse(
+                mainEst.getId(), sem1.getId(), "SQL101", 1, "SQL-101",
+                "SQL",
+                "Relational modeling, 3NF normalization, JOINs, aggregations, window functions, indexes, and ACID transactions.",
+                "en", PublicationStatus.PUBLISHED, 60, "SQL2026",
+                GamificationConfig.fullGame(), null, instructor.getId()
+        );
+        CourseModule sqlMod = ensureModule(mainEst.getId(), sqlCourse.getId(), "SQL101-M1", "Queries, Joins & ACID Transactions", "Master relational SQL foundations.", 1, null);
+        Lesson sqlL1 = ensureLesson(mainEst.getId(), sqlMod.getId(), "SQL101-L1", "Normalization (1NF-3NF), Keys & JOINs",
+                "## Relational Design\nEliminate update anomalies with 3NF and combine normalized tables with INNER/LEFT JOINs.",
+                LessonType.VIDEO, 20, 1140,
+                List.of("3NF removes transitive dependencies on non-key columns.", "Foreign keys enforce referential integrity across related tables.", "Use LEFT JOIN when unmatched rows from the primary table must be preserved."),
+                1, null);
+        Lesson sqlL2 = ensureLesson(mainEst.getId(), sqlMod.getId(), "SQL101-L2", "Aggregations, Indexes & ACID Transactions",
+                "## Performance & Safety\nUnderstand B-Tree indexes, GROUP BY/HAVING, and ACID transaction guarantees.",
+                LessonType.QUIZ, 25, 0,
+                List.of("ACID guarantees Atomicity, Consistency, Isolation, and Durability.", "WHERE filters rows before grouping; HAVING filters aggregated groups.", "Composite B-Tree indexes follow the leftmost prefix rule."),
+                2, null);
+
+        // 6. PL/SQL — Exact Compound Prerequisite:
+        // (Algorithm Fundamentals OR C - Programming Fundamentals OR Java - Programming Fundamentals OR Python - Programming Fundamentals) AND SQL
+        PrerequisiteRule plsqlRule = new AndRule(List.of(
                 new OrRule(List.of(
-                        new ActivityCompletedRule("CS102", "CS-102 Bases de Données"),
-                        new ActivityCompletedRule("CS103", "CS-103 Linux & Networking")
-                ))
+                        new ActivityCompletedRule("ALGO101", "Algorithm Fundamentals"),
+                        new ActivityCompletedRule("C101", "C - Programming Fundamentals"),
+                        new ActivityCompletedRule("JAVA101", "Java - Programming Fundamentals"),
+                        new ActivityCompletedRule("PY101", "Python - Programming Fundamentals")
+                )),
+                new ActivityCompletedRule("SQL101", "SQL")
         ));
-        Course cs201 = createCourse(
-                mainEst.getId(), sem2.getId(), "CS201", 1, "CS-201",
-                "Systèmes Distribués & Concurrence",
-                "Consensus, réplication, files Redis, tolérance aux pannes réseau et mise à l'échelle horizontale.",
-                "fr", PublicationStatus.PUBLISHED, 20, "DIST2026",
-                GamificationConfig.fullGame(), cs201Rule, instructor.getId()
+        Course plsql = ensureCourse(
+                mainEst.getId(), sem2.getId(), "PLSQL101", 1, "PLSQL-101",
+                "PL/SQL",
+                "Master Oracle PL/SQL across 5 adventure chapters: anonymous blocks, cursors, packages, triggers, and high-speed bulk collections—each guarded by a Chapter Boss.",
+                "en", PublicationStatus.PUBLISHED, 60, "PLSQL2026",
+                GamificationConfig.fullGame(), plsqlRule, instructor.getId()
         );
-        CourseModule cs201Mod1 = createModule(mainEst.getId(), cs201.getId(), "CS201-M1", "Tolérance aux Pannes & Tampons Redis", "Architecture stateless à haute charge.", 1, null);
-        createLesson(mainEst.getId(), cs201Mod1.getId(), "CS201-L1", "Horloges Logiques, Verrous Distribués & Idempotence",
-                "## Résilience Réseau\nConcevez des écritures idempotentes capables de survivre à une coupure réseau de 90 secondes.",
-                LessonType.VIDEO, 30, 1500,
-                List.of("Ne jamais faire confiance à l'horloge du navigateur pour une minuterie d'examen.", "Un tampon Redis AOF absorbe les pics de 8 000 candidats sous 200 ms p95.", "L'idempotence évite tout doublon lors d'une resynchronisation hors ligne."),
-                1, null);
+        // Ensure PL/SQL always has the exact title, semester, and compound prerequisite rule even on existing DBs
+        plsql.setTitle("PL/SQL");
+        plsql.setSemesterId(sem2.getId());
+        plsql.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(plsqlRule));
+        courseRepository.save(plsql);
 
-        PrerequisiteRule cs202Rule = new AndRule(List.of(
-                new ActivityCompletedRule("CS101", "CS-101 Algorithms"),
-                new MinScoreRule("CS102", 70.0, "CS-102 SQL Score >= 70%")
-        ));
-        Course cs202 = createCourse(
-                mainEst.getId(), sem2.getId(), "CS202", 1, "CS-202",
-                "Enterprise Java & Cloud Architecture",
-                "Spring Boot 4, JPA performance tuning, OpenAPI governance, and containerized production deployments.",
-                "en", PublicationStatus.PUBLISHED, 25, "JAVA2026",
-                GamificationConfig.fullGame(), cs202Rule, instructor.getId()
-        );
-        CourseModule cs202Mod1 = createModule(mainEst.getId(), cs202.getId(), "CS202-M1", "Modular Monoliths & Observability", "Spring Boot 4 production patterns.", 1, null);
-        createLesson(mainEst.getId(), cs202Mod1.getId(), "CS202-L1", "Stateless APIs, RFC 7807 & Prometheus Metrics",
-                "## Production Readiness\nBuild horizontally scalable Spring Boot services with clean domain boundaries.",
-                LessonType.ARTICLE, 25, 0,
-                List.of("Stateless JWT services scale cleanly behind Traefik.", "RFC 7807 ProblemDetail standardizes API error responses.", "Micrometer + Prometheus expose latency percentiles in real time."),
-                1, null);
+        // Seed Advanced Test Learner (learner@eduflow.dev):
+        // Passed/completed ALL 5 prerequisite courses, NOT PL/SQL (so PL/SQL is unlocked & ready to play)
+        seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), algo, List.of(algoL1, algoL2), 90.0);
+        seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), cCourse, List.of(cL1, cL2), 86.0);
+        seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), javaCourse, List.of(javaL1, javaL2), 92.0);
+        seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), pythonCourse, List.of(pyL1, pyL2), 88.0);
+        seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), sqlCourse, List.of(sqlL1, sqlL2), 94.0);
+        // Enroll Advanced Test Learner in PL/SQL as ACTIVE (0% completed) so it is immediately playable
+        ensureEnrollment(mainEst.getId(), advancedLearner.getId(), plsql.getId(), groupA.getId(), EnrollmentSource.INDIVIDUAL, EnrollmentStatus.ACTIVE);
 
-        PrerequisiteRule cs203Rule = new AndRule(List.of(
-                new ActivityCompletedRule("CS201", "CS-201 Systèmes Distribués"),
-                new UnlockDateRule(Instant.parse("2026-01-01T00:00:00Z"), "Semester 2 Open Date")
-        ));
-        Course cs203 = createCourse(
-                mainEst.getId(), sem2.getId(), "CS203", 1, "CS-203",
-                "Cybersecurity & Cryptography Capstone",
-                "Applied HMAC-SHA256 signatures, AES-GCM encryption at rest, anti-enumeration tokens, and audit forensics.",
-                "en", PublicationStatus.PUBLISHED, 15, "SEC2026",
-                GamificationConfig.fullGame(), cs203Rule, instructor.getId()
-        );
-        CourseModule cs203Mod1 = createModule(mainEst.getId(), cs203.getId(), "CS203-M1", "Applied Signatures & Tamper Detection", "Verifiable credentials and audit logs.", 1, null);
-        createLesson(mainEst.getId(), cs203Mod1.getId(), "CS203-L1", "HMAC-SHA256 Signatures & Anti-Enumeration",
-                "## Cryptographic Integrity\nSign issued certificates so any database modification immediately flags INVALID.",
-                LessonType.ARTICLE, 30, 0,
-                List.of("Use non-sequential cryptographic tokens to block enumeration attacks.", "Verify signatures in constant time against canonical certificate fields.", "Keep revoked certificates verifiable with an explicit REVOKED status."),
-                1, null);
+        // Fresh Test Learner (fresh@eduflow.dev):
+        // Has completed NONE of the courses — PL/SQL stays strictly LOCKED until SQL + 1 fundamentals course are passed!
 
-        // Seed Learner 1 enrollments & realistic progress:
-        // - CS101: COMPLETED (both lessons completed, avg score 88%)
-        // - CS102: ACTIVE (lesson 1 completed with video resume & score 85%, lesson 2 pending -> completing it unlocks CS201 & CS202!)
-        // - CS103: ACTIVE (0/2 lessons completed)
-        createEnrollment(mainEst.getId(), learner1.getId(), cs101.getId(), groupA.getId(), EnrollmentSource.GROUP_CSV, EnrollmentStatus.COMPLETED);
-        createEnrollment(mainEst.getId(), learner1.getId(), cs102.getId(), groupA.getId(), EnrollmentSource.GROUP_CSV, EnrollmentStatus.ACTIVE);
-        createEnrollment(mainEst.getId(), learner1.getId(), cs103.getId(), groupA.getId(), EnrollmentSource.INDIVIDUAL, EnrollmentStatus.ACTIVE);
-
-        createProgress(mainEst.getId(), learner1.getId(), cs101L1, cs101.getStableKey(), ProgressStatus.COMPLETED, 1260, 960, 86.0);
-        createProgress(mainEst.getId(), learner1.getId(), cs101L2, cs101.getStableKey(), ProgressStatus.COMPLETED, 1540, 0, 90.0);
-        createProgress(mainEst.getId(), learner1.getId(), cs102L1, cs102.getStableKey(), ProgressStatus.COMPLETED, 1180, 1140, 85.0);
-        createProgress(mainEst.getId(), learner1.getId(), cs102L2, cs102.getStableKey(), ProgressStatus.IN_PROGRESS, 420, 0, null);
-
-        log.info("EduFlow Phase 1 dev seed data created successfully.");
+        log.info("EduFlow clean 6-course catalog & test accounts reconciled successfully.");
     }
 
-    private User createUser(UUID estId, String email, String fullName, Role role, String lang, String passwordHash) {
-        User u = new User();
-        u.setEstablishmentId(estId);
-        u.setEmail(email);
-        u.setFullName(fullName);
-        u.setRole(role);
-        u.setPreferredLanguage(lang);
-        u.setPasswordHash(passwordHash);
-        u.setActive(true);
-        return userRepository.save(u);
+    private void seedCompletedCourse(UUID estId, UUID learnerId, UUID groupId, Course course, List<Lesson> lessons, double score) {
+        ensureEnrollment(estId, learnerId, course.getId(), groupId, EnrollmentSource.GROUP_CSV, EnrollmentStatus.COMPLETED);
+        for (Lesson lesson : lessons) {
+            if (progressRepository.findByLearnerIdAndLessonId(learnerId, lesson.getId()).isEmpty()) {
+                LessonProgress lp = new LessonProgress();
+                lp.setEstablishmentId(estId);
+                lp.setLearnerId(learnerId);
+                lp.setLessonId(lesson.getId());
+                lp.setLessonStableKey(lesson.getStableKey());
+                lp.setCourseStableKey(course.getStableKey());
+                lp.setStatus(ProgressStatus.COMPLETED);
+                lp.setCumulativeActiveSeconds(1200);
+                lp.setVideoResumePositionSeconds(lesson.getVideoDurationSeconds());
+                lp.setScorePercentage(score);
+                lp.setCompletedAt(Instant.now());
+                progressRepository.save(lp);
+            }
+        }
     }
 
-    private StudentGroup createGroup(UUID estId, String code, String name, String academicYear) {
-        StudentGroup g = new StudentGroup();
-        g.setEstablishmentId(estId);
-        g.setCode(code);
-        g.setName(name);
-        g.setAcademicYear(academicYear);
-        return groupRepository.save(g);
+    private User ensureUser(UUID estId, String email, String fullName, Role role, String lang, String passwordHash) {
+        return userRepository.findByEstablishmentIdAndEmailIgnoreCase(estId, email).orElseGet(() -> {
+            User u = new User();
+            u.setEstablishmentId(estId);
+            u.setEmail(email);
+            u.setFullName(fullName);
+            u.setRole(role);
+            u.setPreferredLanguage(lang);
+            u.setPasswordHash(passwordHash);
+            u.setActive(true);
+            return userRepository.save(u);
+        });
     }
 
-    private void addMember(UUID groupId, UUID learnerId) {
-        GroupMembership m = new GroupMembership();
-        m.setGroupId(groupId);
-        m.setLearnerId(learnerId);
-        groupMembershipRepository.save(m);
+    private StudentGroup ensureGroup(UUID estId, String code, String name, String academicYear) {
+        return groupRepository.findAllByEstablishmentIdOrderByCodeAsc(estId).stream()
+                .filter(g -> code.equalsIgnoreCase(g.getCode()))
+                .findFirst()
+                .orElseGet(() -> {
+                    StudentGroup g = new StudentGroup();
+                    g.setEstablishmentId(estId);
+                    g.setCode(code);
+                    g.setName(name);
+                    g.setAcademicYear(academicYear);
+                    return groupRepository.save(g);
+                });
     }
 
-    private void assignInstructor(UUID groupId, UUID instructorId) {
-        GroupInstructor gi = new GroupInstructor();
-        gi.setGroupId(groupId);
-        gi.setInstructorId(instructorId);
-        groupInstructorRepository.save(gi);
+    private void ensureMember(UUID groupId, UUID learnerId) {
+        if (!groupMembershipRepository.existsByGroupIdAndLearnerId(groupId, learnerId)) {
+            GroupMembership m = new GroupMembership();
+            m.setGroupId(groupId);
+            m.setLearnerId(learnerId);
+            groupMembershipRepository.save(m);
+        }
+    }
+
+    private void ensureInstructor(UUID groupId, UUID instructorId) {
+        if (!groupInstructorRepository.existsByGroupIdAndInstructorId(groupId, instructorId)) {
+            GroupInstructor gi = new GroupInstructor();
+            gi.setGroupId(groupId);
+            gi.setInstructorId(instructorId);
+            groupInstructorRepository.save(gi);
+        }
     }
 
     private Curriculum createCurriculum(UUID estId, String stableKey, int version, String title, String desc, PublicationStatus status, UUID createdBy) {
@@ -361,98 +411,100 @@ public class DevDataSeeder implements ApplicationRunner {
         return curriculumRepository.save(c);
     }
 
-    private Semester createSemester(UUID estId, UUID curriculumId, String stableKey, String title, int orderIndex) {
-        Semester s = new Semester();
-        s.setEstablishmentId(estId);
-        s.setCurriculumId(curriculumId);
-        s.setStableKey(stableKey);
-        s.setTitle(title);
-        s.setOrderIndex(orderIndex);
-        return semesterRepository.save(s);
+    private Semester ensureSemester(UUID estId, UUID curriculumId, String stableKey, String title, int orderIndex) {
+        return semesterRepository.findAllByCurriculumIdOrderByOrderIndexAsc(curriculumId).stream()
+                .filter(s -> stableKey.equals(s.getStableKey()))
+                .findFirst()
+                .orElseGet(() -> {
+                    Semester s = new Semester();
+                    s.setEstablishmentId(estId);
+                    s.setCurriculumId(curriculumId);
+                    s.setStableKey(stableKey);
+                    s.setTitle(title);
+                    s.setOrderIndex(orderIndex);
+                    return semesterRepository.save(s);
+                });
     }
 
-    private Course createCourse(
+    private Course ensureCourse(
             UUID estId, UUID semesterId, String stableKey, int version, String code, String title,
             String desc, String lang, PublicationStatus status, Integer capacity, String accessCode,
             GamificationConfig gamificationConfig, PrerequisiteRule rule, UUID instructorId
     ) {
-        Course c = new Course();
-        c.setEstablishmentId(estId);
-        c.setSemesterId(semesterId);
-        c.setStableKey(stableKey);
-        c.setVersionNumber(version);
-        c.setCode(code);
-        c.setTitle(title);
-        c.setDescription(desc);
-        c.setLanguage(lang);
-        c.setPublicationStatus(status);
-        c.setMaxCapacity(capacity);
-        c.setAccessCode(accessCode);
-        c.setGamificationConfigJson(jsonCodec.writeGamificationConfig(gamificationConfig));
-        c.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(rule));
-        c.setInstructorId(instructorId);
-        c.setPublishedAt(status == PublicationStatus.PUBLISHED ? Instant.now() : null);
-        return courseRepository.save(c);
+        return courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(estId, stableKey)
+                .orElseGet(() -> {
+                    Course c = new Course();
+                    c.setEstablishmentId(estId);
+                    c.setSemesterId(semesterId);
+                    c.setStableKey(stableKey);
+                    c.setVersionNumber(version);
+                    c.setCode(code);
+                    c.setTitle(title);
+                    c.setDescription(desc);
+                    c.setLanguage(lang);
+                    c.setPublicationStatus(status);
+                    c.setMaxCapacity(capacity);
+                    c.setAccessCode(accessCode);
+                    c.setGamificationConfigJson(jsonCodec.writeGamificationConfig(gamificationConfig));
+                    c.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(rule));
+                    c.setInstructorId(instructorId);
+                    c.setPublishedAt(status == PublicationStatus.PUBLISHED ? Instant.now() : null);
+                    return courseRepository.save(c);
+                });
     }
 
-    private CourseModule createModule(UUID estId, UUID courseId, String stableKey, String title, String desc, int orderIndex, PrerequisiteRule rule) {
-        CourseModule m = new CourseModule();
-        m.setEstablishmentId(estId);
-        m.setCourseId(courseId);
-        m.setStableKey(stableKey);
-        m.setTitle(title);
-        m.setDescription(desc);
-        m.setOrderIndex(orderIndex);
-        m.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(rule));
-        return moduleRepository.save(m);
+    private CourseModule ensureModule(UUID estId, UUID courseId, String stableKey, String title, String desc, int orderIndex, PrerequisiteRule rule) {
+        return moduleRepository.findAllByCourseIdOrderByOrderIndexAsc(courseId).stream()
+                .filter(m -> stableKey.equals(m.getStableKey()))
+                .findFirst()
+                .orElseGet(() -> {
+                    CourseModule m = new CourseModule();
+                    m.setEstablishmentId(estId);
+                    m.setCourseId(courseId);
+                    m.setStableKey(stableKey);
+                    m.setTitle(title);
+                    m.setDescription(desc);
+                    m.setOrderIndex(orderIndex);
+                    m.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(rule));
+                    return moduleRepository.save(m);
+                });
     }
 
-    private Lesson createLesson(
+    private Lesson ensureLesson(
             UUID estId, UUID moduleId, String stableKey, String title, String markdown,
             LessonType type, int estMinutes, int videoSeconds, List<String> takeaways,
             int orderIndex, PrerequisiteRule rule
     ) {
-        Lesson l = new Lesson();
-        l.setEstablishmentId(estId);
-        l.setModuleId(moduleId);
-        l.setStableKey(stableKey);
-        l.setTitle(title);
-        l.setContentMarkdown(markdown);
-        l.setLessonType(type);
-        l.setEstimatedMinutes(estMinutes);
-        l.setVideoDurationSeconds(videoSeconds);
-        l.setKeyTakeawaysJson(jsonCodec.writeTakeaways(takeaways));
-        l.setOrderIndex(orderIndex);
-        l.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(rule));
-        return lessonRepository.save(l);
+        return lessonRepository.findAllByModuleIdOrderByOrderIndexAsc(moduleId).stream()
+                .filter(l -> stableKey.equals(l.getStableKey()))
+                .findFirst()
+                .orElseGet(() -> {
+                    Lesson l = new Lesson();
+                    l.setEstablishmentId(estId);
+                    l.setModuleId(moduleId);
+                    l.setStableKey(stableKey);
+                    l.setTitle(title);
+                    l.setContentMarkdown(markdown);
+                    l.setLessonType(type);
+                    l.setEstimatedMinutes(estMinutes);
+                    l.setVideoDurationSeconds(videoSeconds);
+                    l.setKeyTakeawaysJson(jsonCodec.writeTakeaways(takeaways));
+                    l.setOrderIndex(orderIndex);
+                    l.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(rule));
+                    return lessonRepository.save(l);
+                });
     }
 
-    private void createEnrollment(UUID estId, UUID learnerId, UUID courseId, UUID groupId, EnrollmentSource source, EnrollmentStatus status) {
-        Enrollment e = new Enrollment();
-        e.setEstablishmentId(estId);
-        e.setLearnerId(learnerId);
-        e.setCourseId(courseId);
-        e.setGroupId(groupId);
-        e.setSource(source);
-        e.setStatus(status);
-        enrollmentRepository.save(e);
-    }
-
-    private void createProgress(
-            UUID estId, UUID learnerId, Lesson lesson, String courseStableKey,
-            ProgressStatus status, int activeSeconds, int resumePos, Double score
-    ) {
-        LessonProgress lp = new LessonProgress();
-        lp.setEstablishmentId(estId);
-        lp.setLearnerId(learnerId);
-        lp.setLessonId(lesson.getId());
-        lp.setLessonStableKey(lesson.getStableKey());
-        lp.setCourseStableKey(courseStableKey);
-        lp.setStatus(status);
-        lp.setCumulativeActiveSeconds(activeSeconds);
-        lp.setVideoResumePositionSeconds(resumePos);
-        lp.setScorePercentage(score);
-        lp.setCompletedAt(status == ProgressStatus.COMPLETED ? Instant.now() : null);
-        progressRepository.save(lp);
+    private void ensureEnrollment(UUID estId, UUID learnerId, UUID courseId, UUID groupId, EnrollmentSource source, EnrollmentStatus status) {
+        if (enrollmentRepository.findByLearnerIdAndCourseId(learnerId, courseId).isEmpty()) {
+            Enrollment e = new Enrollment();
+            e.setEstablishmentId(estId);
+            e.setLearnerId(learnerId);
+            e.setCourseId(courseId);
+            e.setGroupId(groupId);
+            e.setSource(source);
+            e.setStatus(status);
+            enrollmentRepository.save(e);
+        }
     }
 }

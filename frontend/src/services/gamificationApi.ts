@@ -3,6 +3,7 @@ import type {
   BossBattleStart,
   BossBattleSubmitResult,
   CourseAdventureMap,
+  CourseLeaderboardResponse,
   DailyQuest,
   HeartbeatResponse,
   LeaderboardResponse,
@@ -29,6 +30,13 @@ export const gamificationApi = {
   getLeaderboard(tier = 'ALL', limit = 15): Promise<LeaderboardResponse> {
     const params = new URLSearchParams({ tier, limit: String(limit) });
     return apiRequest<LeaderboardResponse>(`/api/v1/gamification/leaderboard?${params.toString()}`);
+  },
+
+  getCourseLeaderboard(courseId: string, limit = 15): Promise<CourseLeaderboardResponse> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    return apiRequest<CourseLeaderboardResponse>(
+      `/api/v1/gamification/courses/${courseId}/leaderboard?${params.toString()}`
+    );
   },
 
   getRewardsStatus(): Promise<RewardsStatus> {

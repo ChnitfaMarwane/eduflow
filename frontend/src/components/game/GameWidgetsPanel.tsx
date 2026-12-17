@@ -4,6 +4,7 @@ import {
   Clock,
   Coins,
   Crown,
+  Flame,
   Gift,
   ScrollText,
   Sparkles,
@@ -12,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DailyRewardModal } from './DailyRewardModal';
 import { GameButton } from '../ui/GameButton';
 import { GameCard } from '../ui/GameCard';
 import { useGamification } from '../../context/GamificationContext';
@@ -41,6 +43,7 @@ export function GameWidgetsPanel({ onOpenQuickRecap }: GameWidgetsPanelProps) {
   const [quests, setQuests] = useState<DailyQuest[]>([]);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [dailyModalOpen, setDailyModalOpen] = useState(false);
 
   const loadWidgets = useCallback(async () => {
     try {
@@ -134,41 +137,85 @@ export function GameWidgetsPanel({ onOpenQuickRecap }: GameWidgetsPanelProps) {
               </button>
             </div>
 
-            {/* Daily Login Chest */}
+            {/* 7-Day Rolling Daily Login Chest + Streak */}
             <div
               className={
                 isGameSkin
-                  ? 'rounded-2xl border-2 border-amber-200 bg-amber-50/70 p-3.5 space-y-2'
-                  : 'rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2'
+                  ? 'rounded-2xl border-2 border-amber-200 bg-amber-50/70 p-3.5 space-y-2.5'
+                  : 'rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2.5'
               }
             >
               <div className="flex items-center justify-between text-xs font-bold text-slate-800">
-                <span>{t('game.dailyLoginTitle')}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <Flame className="h-3.5 w-3.5 text-orange-500" />
+                  {t('rewards.dayOfSeven', { day: rewardsStatus?.cycleDay ?? 1 })}
+                </span>
                 <span className="text-amber-700">
-                  +{rewardsStatus?.dailyLoginXp ?? 50} XP · +{rewardsStatus?.dailyLoginCoins ?? 20}{' '}
+                  +{rewardsStatus?.dailyLoginXp ?? 25} XP · +{rewardsStatus?.dailyLoginCoins ?? 10}{' '}
                   {t('game.coins')}
                 </span>
               </div>
-              <GameButton
-                type="button"
-                variant={rewardsStatus?.dailyLoginClaimed ? 'ghost' : 'reward'}
-                size="sm"
-                className="w-full"
-                disabled={Boolean(rewardsStatus?.dailyLoginClaimed) || busyAction === 'daily'}
-                onClick={() => void handleClaimDaily()}
-              >
-                {rewardsStatus?.dailyLoginClaimed ? (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
-                    <span>{t('game.claimedLabel')}</span>
-                  </>
-                ) : (
-                  <>
-                    <Gift className="h-3.5 w-3.5" />
-                    <span>{t('game.claimDailyChestButton')}</span>
-                  </>
-                )}
-              </GameButton>
+
+              {/* Compact 7-day dots preview */}
+              <div className="grid grid-cols-7 gap-1">
+                {[1, 2, 3, 4, 5, 6, 7].map((day) => {
+                  const item = rewardsStatus?.cycleRewards?.find((c) => c.day === day);
+                  const claimed = Boolean(item?.claimed);
+                  const current = (rewardsStatus?.cycleDay ?? 1) === day;
+                  return (
+                    <button
+                      key={day}
+                      type="button"
+                      onClick={() => setDailyModalOpen(true)}
+                      title={`Day ${day}${item ? `: +${item.xp} XP` : ''}`}
+                      className={`rounded-lg py-1 text-center font-mono text-[10px] font-bold transition ${
+                        claimed
+                          ? 'bg-emerald-500 text-white'
+                          : current
+                            ? isGameSkin
+                              ? 'border border-amber-500 bg-amber-300 text-amber-950'
+                              : 'border border-[#0056D2] bg-[#EFF6FF] text-[#0056D2]'
+                            : day === 7
+                              ? 'bg-amber-100 text-amber-800'
+                              : 'bg-slate-200/80 text-slate-600'
+                      }`}
+                    >
+                      D{day}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex gap-2">
+                <GameButton
+                  type="button"
+                  variant={rewardsStatus?.dailyLoginClaimed ? 'ghost' : 'reward'}
+                  size="sm"
+                  className="flex-1"
+                  disabled={Boolean(rewardsStatus?.dailyLoginClaimed) || busyAction === 'daily'}
+                  onClick={() => void handleClaimDaily()}
+                >
+                  {rewardsStatus?.dailyLoginClaimed ? (
+                    <>
+                      <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>{t('game.claimedLabel')}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Gift className="h-3.5 w-3.5" />
+                      <span>{t('game.claimDailyChestButton')}</span>
+                    </>
+                  )}
+                </GameButton>
+                <GameButton
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setDailyModalOpen(true)}
+                >
+                  {t('rewards.viewAllSeven')}
+                </GameButton>
+              </div>
             </div>
 
             {/* 1-Hour Verified Active Learning Bonus */}
@@ -361,6 +408,7 @@ export function GameWidgetsPanel({ onOpenQuickRecap }: GameWidgetsPanelProps) {
           </div>
         </GameCard>
       </div>
+      {dailyModalOpen && <DailyRewardModal onClose={() => setDailyModalOpen(false)} />}
     </section>
   );
 }

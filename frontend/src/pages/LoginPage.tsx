@@ -10,8 +10,9 @@ import type { SupportedLanguage } from '../i18n/i18n';
 import { ApiError } from '../services/apiClient';
 import type { Role } from '../types/eduflow';
 
-const QUICK_DEV_ACCOUNTS: Array<{ email: string; role: Role }> = [
-  { email: 'learner@eduflow.dev', role: 'LEARNER' },
+const QUICK_DEV_ACCOUNTS: Array<{ email: string; role: Role; tag?: string }> = [
+  { email: 'learner@eduflow.dev', role: 'LEARNER', tag: 'Advanced' },
+  { email: 'fresh@eduflow.dev', role: 'LEARNER', tag: 'Fresh' },
   { email: 'instructor@eduflow.dev', role: 'INSTRUCTOR' },
   { email: 'manager@eduflow.dev', role: 'PEDAGOGICAL_MANAGER' },
   { email: 'proctor@eduflow.dev', role: 'PROCTOR' },
@@ -288,7 +289,10 @@ export function LoginPage() {
                   onClick={() => void performLogin(acc.email, 'EduFlow2026!')}
                   className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-400 hover:bg-sky-50"
                 >
-                  <div className="truncate font-bold">{t(`roles.${acc.role}`)}</div>
+                  <div className="truncate font-bold">
+                    {t(`roles.${acc.role}`)}
+                    {acc.tag ? ` (${acc.tag})` : ''}
+                  </div>
                   <div className="truncate font-mono text-[10px] text-slate-500">{acc.email}</div>
                 </button>
               ))}

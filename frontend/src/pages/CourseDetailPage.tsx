@@ -1,4 +1,4 @@
-import { ArrowLeft, GitBranch, Languages, Sparkles, Zap } from 'lucide-react';
+import { ArrowLeft, Award, Crown, GitBranch, Languages, Sparkles, Trophy, Zap } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -6,6 +6,7 @@ import { AdventureCourseMap } from '../components/game/AdventureCourseMap';
 import { BossArenaModal } from '../components/game/BossArenaModal';
 import { QuickRecapModal } from '../components/game/QuickRecapModal';
 import { GameCard } from '../components/ui/GameCard';
+import { useAuth } from '../context/AuthContext';
 import { useGamification } from '../context/GamificationContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import { curriculumApi } from '../services/curriculumApi';
@@ -16,35 +17,65 @@ import type {
   BossBattleSubmitResult,
   BossSummaryNode,
   CourseAdventureMap,
+  CourseLeaderboardResponse,
+  RankTier,
 } from '../types/gamification';
 
 export function CourseDetailPage() {
   const { courseId } = useParams<{ courseId: string }>();
   const { t } = useTranslation();
+  const { user } = useAuth();
   const { isGameSkin } = useThemeMode();
-  const { refreshProfile, applyProfileUpdate } = useGamification();
+  const { profile, refreshProfile, applyProfileUpdate } = useGamification();
+
+  const isLearner = user?.role === 'LEARNER';
 
   const [adventureMap, setAdventureMap] = useState<CourseAdventureMap | null>(null);
+  const [courseLeaderboard, setCourseLeaderboard] = useState<CourseLeaderboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<string | null>(null);
   const [activeBattle, setActiveBattle] = useState<BossBattleStart | null>(null);
+  const [preBattleSnapshot, setPreBattleSnapshot] = useState<{
+    level: number;
+    rankTier: RankTier;
+  } | null>(null);
   const [newlyUnlockedModuleId, setNewlyUnlockedModuleId] = useState<string | null>(null);
   const [showRecap, setShowRecap] = useState(false);
 
-  const loadAdventureMap = useCallback(async () => {
+  const loadCourseLeaderboard = useCallback(async () => {
     if (!courseId) return;
-    setLoading(true);
     try {
-      const data = await gamificationApi.getCourseAdventureMap(courseId);
-      setAdventureMap(data);
-    } finally {
-      setLoading(false);
+      const lb = await gamificationApi.getCourseLeaderboard(courseId, 10);
+      if (lb && Array.isArray(lb.entries)) {
+        setCourseLeaderboard(lb);
+      }
+    } catch {
+      // Graceful fallback
     }
   }, [courseId]);
 
+  const loadAdventureMap = useCallback(
+    async (silent = false) => {
+      if (!courseId) return;
+      if (!silent) {
+        setLoading(true);
+      }
+      try {
+        const data = await gamificationApi.getCourseAdventureMap(courseId);
+        setAdventureMap(data);
+      } finally {
+        if (!silent) {
+          setLoading(false);
+        }
+      }
+    },
+    [courseId]
+  );
+
   useEffect(() => {
-    void loadAdventureMap();
-  }, [loadAdventureMap]);
+    void loadAdventureMap(false);
+    void loadCourseLeaderboard();
+  }, [loadAdventureMap, loadCourseLeaderboard]);
 
   const handleSaveVideoResume = async (lesson: AdventureLessonNode) => {
     const nextPos = Math.min(
@@ -58,7 +89,7 @@ export function CourseDetailPage() {
       scorePercentage: lesson.scorePercentage,
     });
     setToast(t('courseDetail.progressSavedToast'));
-    await loadAdventureMap();
+    await loadAdventureMap(true);
   };
 
   const handleCompleteLesson = async (lesson: AdventureLessonNode) => {
@@ -68,32 +99,54 @@ export function CourseDetailPage() {
       videoResumePositionSeconds: lesson.videoDurationSeconds,
       scorePercentage: 85,
     });
-    setToast(t('courseDetail.xpClaimedToast'));
-    await loadAdventureMap();
-    window.setTimeout(() => void refreshProfile(), 250);
+    setToast(isLearner ? t('courseDetail.xpClaimedToast') : t('courseDetail.progressSavedToast'));
+    await loadAdventureMap(true);
+    window.setTimeout(() => {
+      void refreshProfile();
+      void loadCourseLeaderboard();
+    }, 300);
   };
 
   const handleChallengeBoss = async (boss: BossSummaryNode) => {
     setToast(null);
+    setPreBattleSnapshot({
+      level: profile?.level ?? 1,
+      rankTier: profile?.rankTier ?? 'BRONZE',
+    });
     const battle = await gamificationApi.startBossBattle(boss.bossId);
     setActiveBattle(battle);
   };
 
   const handleBossCompleted = (res: BossBattleSubmitResult) => {
-    applyProfileUpdate(res.profile);
+    if (isLearner) {
+      applyProfileUpdate(res.profile);
+    }
     if (res.victory && res.unlockedNextModuleId) {
       setNewlyUnlockedModuleId(res.unlockedNextModuleId);
       window.setTimeout(() => setNewlyUnlockedModuleId(null), 5000);
     }
-    void loadAdventureMap();
+    // Silent refresh keeps BossArenaModal mounted cleanly on the Victory screen (never restarts the boss!)
+    void loadAdventureMap(true);
+    void loadCourseLeaderboard();
   };
 
-  if (loading || !adventureMap) {
+  const handleCloseBossModal = () => {
+    setActiveBattle(null);
+    setPreBattleSnapshot(null);
+    void loadAdventureMap(true);
+    void loadCourseLeaderboard();
+  };
+
+  if (loading && !adventureMap) {
     return (
       <main className="mx-auto max-w-5xl px-4 py-10">
         <div className="h-48 animate-pulse rounded-3xl bg-slate-200/70" />
       </main>
     );
+  }
+
+  if (!adventureMap) {
+    return null;
   }
 
   return (
@@ -104,14 +157,16 @@ export function CourseDetailPage() {
           <span>{t('courseDetail.backToDashboard')}</span>
         </Link>
         <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => setShowRecap(true)}
-            className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:underline"
-          >
-            <Zap className="h-3.5 w-3.5" />
-            <span>{t('recap.shortButton')}</span>
-          </button>
+          {isLearner && (
+            <button
+              type="button"
+              onClick={() => setShowRecap(true)}
+              className="inline-flex items-center gap-1 text-xs font-bold text-amber-700 hover:underline"
+            >
+              <Zap className="h-3.5 w-3.5" />
+              <span>{t('recap.shortButton')}</span>
+            </button>
+          )}
           <Link
             to="/skill-tree"
             className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0056D2] hover:underline"
@@ -166,7 +221,7 @@ export function CourseDetailPage() {
                 pct: adventureMap.progressPercentage,
               })}
             </span>
-            {adventureMap.gamificationEnabled && (
+            {isLearner && adventureMap.gamificationEnabled && (
               <span className="text-amber-600">+50 XP / stage</span>
             )}
           </div>
@@ -192,6 +247,71 @@ export function CourseDetailPage() {
         </div>
       )}
 
+      {/* Local Course Leaderboard (Per-Course XP) */}
+      <GameCard data-testid="course-leaderboard-card" className="p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Trophy className={isGameSkin ? 'h-5 w-5 text-amber-500' : 'h-4 w-4 text-[#0056D2]'} />
+            <div>
+              <h2 className="text-sm font-bold text-slate-900">
+                {t('game.courseLeaderboardTitle', { course: adventureMap.courseTitle })}
+              </h2>
+              <p className="text-[11px] text-slate-500">{t('game.courseLeaderboardSubtitle')}</p>
+            </div>
+          </div>
+          {isLearner && courseLeaderboard && courseLeaderboard.myRank > 0 && (
+            <span
+              className={
+                isGameSkin
+                  ? 'rounded-full border border-amber-300 bg-amber-100 px-3 py-0.5 font-display text-xs font-bold text-amber-900'
+                  : 'rounded-full border border-[#E2E8F0] bg-[#EFF6FF] px-3 py-0.5 text-xs font-semibold text-[#0056D2]'
+              }
+            >
+              #{courseLeaderboard.myRank} · {courseLeaderboard.myCourseXp} XP
+            </span>
+          )}
+        </div>
+
+        {!courseLeaderboard || courseLeaderboard.entries.length === 0 ? (
+          <p className="py-4 text-center text-xs text-slate-500">
+            {t('game.courseLeaderboardEmpty')}
+          </p>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            {courseLeaderboard.entries.map((entry) => (
+              <div
+                key={entry.userId}
+                className={`flex items-center justify-between rounded-xl px-3.5 py-2 text-xs ${
+                  entry.isCurrentUser
+                    ? isGameSkin
+                      ? 'border-2 border-amber-300 bg-amber-50 font-bold'
+                      : 'border border-[#0056D2] bg-[#EFF6FF] font-semibold'
+                    : 'border border-slate-100 bg-slate-50/70'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span className="w-6 text-center font-mono text-[11px] font-bold text-slate-500">
+                    {entry.rank === 1 ? (
+                      <Crown className="inline h-4 w-4 text-amber-500" />
+                    ) : (
+                      `#${entry.rank}`
+                    )}
+                  </span>
+                  <span className="truncate text-slate-900">{entry.fullName}</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-amber-700">
+                    <Award className="h-3 w-3" />
+                    {t(`ranks.${entry.rankTier}`)}
+                  </span>
+                  <span className="font-mono font-bold text-slate-800">{entry.xp} XP</span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </GameCard>
+
       {/* Adventure Course Map (GAME) or Clean Syllabus Accordion with Mastery Check (CLASSIC) */}
       <AdventureCourseMap
         adventureMap={adventureMap}
@@ -205,12 +325,14 @@ export function CourseDetailPage() {
       {activeBattle && (
         <BossArenaModal
           battle={activeBattle}
-          onClose={() => setActiveBattle(null)}
+          previousLevel={preBattleSnapshot?.level}
+          previousRankTier={preBattleSnapshot?.rankTier}
+          onClose={handleCloseBossModal}
           onCompleted={handleBossCompleted}
         />
       )}
 
-      {showRecap && <QuickRecapModal onClose={() => setShowRecap(false)} />}
+      {showRecap && isLearner && <QuickRecapModal onClose={() => setShowRecap(false)} />}
     </main>
   );
 }

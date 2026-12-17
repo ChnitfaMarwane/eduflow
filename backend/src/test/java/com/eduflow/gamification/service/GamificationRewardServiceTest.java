@@ -133,27 +133,92 @@ class GamificationRewardServiceTest {
     }
 
     @Test
-    void dailyLoginClaimAwardsXpOncePerDay() {
+    void dailyLoginClaimTracksSevenDayRollingCycleAndResetsOnMissedDay() {
         PlayerProfile profile = new PlayerProfile();
         profile.setEstablishmentId(estId);
         profile.setUserId(userId);
         when(profileService.getOrCreateProfile(estId, userId)).thenReturn(profile);
-        when(profileService.awardRewards(estId, userId, 50, 20, "DAILY_EXPLORER")).thenReturn(profile);
-        when(profileService.toResponse(profile, "Amine Benali")).thenReturn(
-                new PlayerProfileResponse(userId, "Amine Benali", UiSkin.GAME, 50, 1, 0, 250, RankTier.BRONZE, "explorer-1", 20, List.of("DAILY_EXPLORER"), 1)
+        when(profileService.awardRewards(eq(estId), eq(userId), any(Integer.class), any(Integer.class), any()))
+                .thenReturn(profile);
+        when(profileService.toResponse(profile, "Amine Benali")).thenAnswer(inv ->
+                new PlayerProfileResponse(
+                        userId, "Amine Benali", UiSkin.GAME, 25, 1, 0, 250, RankTier.BRONZE,
+                        "explorer-1", 10, List.of("DAILY_EXPLORER"), 1,
+                        profile.getLoginStreak(), profile.getLongestStreak(), profile.getCycleDay()
+                )
         );
         when(activeLearningRepository.findByLearnerIdAndActivityDate(eq(userId), any(LocalDate.class)))
                 .thenReturn(Optional.empty());
 
-        RewardClaimResponse claimed = service.claimDailyLoginReward(principal);
-        assertThat(claimed.xpAwarded()).isEqualTo(50);
-        assertThat(claimed.coinsAwarded()).isEqualTo(20);
-        assertThat(profile.getLastDailyLoginClaimDate()).isEqualTo(LocalDate.now(ZoneOffset.UTC));
+        LocalDate wednesday = LocalDate.of(2026, 12, 16);
+
+        // Day 1 (Wednesday): +25 XP, streak=1, cycleDay=1
+        RewardClaimResponse day1 = service.claimDailyLoginRewardForDate(principal, wednesday);
+        assertThat(day1.xpAwarded()).isEqualTo(25);
+        assertThat(day1.coinsAwarded()).isEqualTo(10);
+        assertThat(profile.getLoginStreak()).isEqualTo(1);
+        assertThat(profile.getCycleDay()).isEqualTo(1);
+        assertThat(day1.rewardsStatus().cycleRewards()).hasSize(7);
 
         // Second claim same day throws 409 CONFLICT
-        assertThatThrownBy(() -> service.claimDailyLoginReward(principal))
+        assertThatThrownBy(() -> service.claimDailyLoginRewardForDate(principal, wednesday))
                 .isInstanceOf(ApiException.class)
                 .hasMessageContaining("already claimed");
+
+        // Consecutive Days 2..7 (Thu..Tue) escalate up to Day 7 Mega Chest (+250 XP)
+        for (int offset = 1; offset <= 6; offset++) {
+            RewardClaimResponse claimed = service.claimDailyLoginRewardForDate(principal, wednesday.plusDays(offset));
+            int expectedDay = offset + 1;
+            assertThat(profile.getCycleDay()).isEqualTo(expectedDay);
+            assertThat(profile.getLoginStreak()).isEqualTo(expectedDay);
+            if (expectedDay == 7) {
+                assertThat(claimed.xpAwarded()).isEqualTo(250);
+                assertThat(claimed.rewardKind()).isEqualTo("DAILY_LOGIN_MEGA_CHEST");
+            }
+        }
+
+        // Next Wednesday (Day 8 consecutive): cycle rolls back to Day 1 while streak continues to 8
+        RewardClaimResponse day8 = service.claimDailyLoginRewardForDate(principal, wednesday.plusDays(7));
+        assertThat(day8.xpAwarded()).isEqualTo(25);
+        assertThat(profile.getCycleDay()).isEqualTo(1);
+        assertThat(profile.getLoginStreak()).isEqualTo(8);
+
+        // Miss a day (skip Thursday, log in Friday): both streak and cycleDay reset to 1
+        RewardClaimResponse afterMiss = service.claimDailyLoginRewardForDate(principal, wednesday.plusDays(9));
+        assertThat(afterMiss.xpAwarded()).isEqualTo(25);
+        assertThat(profile.getCycleDay()).isEqualTo(1);
+        assertThat(profile.getLoginStreak()).isEqualTo(1);
+        assertThat(profile.getLongestStreak()).isEqualTo(8);
+    }
+
+    @Test
+    void professorAndStaffAreBlockedFromLearnerRewardsAndQuests() {
+        AuthenticatedUser professor = new AuthenticatedUser(
+                UUID.randomUUID(), estId, "instructor@eduflow.dev", "Dr. Sarah Jenkins", Role.INSTRUCTOR
+        );
+        assertThatThrownBy(() -> service.getRewardsStatus(professor))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("strictly for learner");
+        assertThatThrownBy(() -> service.claimDailyLoginReward(professor))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("strictly for learner");
+        assertThatThrownBy(() -> service.getTodayQuests(professor))
+                .isInstanceOf(ApiException.class)
+                .hasMessageContaining("strictly for learner");
+    }
+
+    @Test
+    void dailyQuestsAreGeneralPlatformWideNotTiedToAnySingleCourse() {
+        when(questRepository.findAllByLearnerIdAndQuestDateOrderByCreatedAtAsc(eq(userId), any(LocalDate.class)))
+                .thenReturn(List.of());
+        when(questRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        var quests = service.getTodayQuests(principal);
+        assertThat(quests).hasSize(3);
+        assertThat(quests).allSatisfy(q -> {
+            assertThat(q.courseId()).isNull();
+            assertThat(q.courseCode()).isNull();
+        });
     }
 
     @Test
@@ -162,12 +227,13 @@ class GamificationRewardServiceTest {
         Course disabledCourse = new Course();
         ReflectionTestUtils.setField(disabledCourse, "id", courseId);
         disabledCourse.setGamificationConfigJson(jsonCodec.writeGamificationConfig(GamificationConfig.simpleAcademic()));
+        when(profileService.isLearner(userId)).thenReturn(true);
         when(courseRepository.findById(courseId)).thenReturn(Optional.of(disabledCourse));
 
         service.processLessonCompleted(new LessonCompletedEvent(
-                estId, userId, courseId, UUID.randomUUID(), UUID.randomUUID(), "CS103-L1", false
+                estId, userId, courseId, UUID.randomUUID(), UUID.randomUUID(), "ALGO101-L1", false
         ));
 
-        verify(profileService, never()).awardRewards(any(), any(), any(Integer.class), any(Integer.class), any());
+        verify(profileService, never()).awardCourseRewards(any(), any(), any(), any(Integer.class), any(Integer.class), any());
     }
 }

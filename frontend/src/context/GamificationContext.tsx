@@ -32,6 +32,7 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<PlayerProfile | null>(null);
   const [rewardsStatus, setRewardsStatus] = useState<RewardsStatus | null>(null);
   const lastInteractionRef = useRef<number>(Date.now());
+  const isLearner = user?.role === 'LEARNER';
 
   const refreshProfile = useCallback(async () => {
     if (!user) {
@@ -52,7 +53,7 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
   }, [user, setUiSkin]);
 
   const refreshRewards = useCallback(async () => {
-    if (!user) {
+    if (!user || !isLearner) {
       setRewardsStatus(null);
       return;
     }
@@ -64,16 +65,16 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore transient errors
     }
-  }, [user]);
+  }, [user, isLearner]);
 
   useEffect(() => {
     void refreshProfile();
     void refreshRewards();
   }, [refreshProfile, refreshRewards]);
 
-  // Verified 60-second active learning heartbeat (ONLY fires when tab is visible AND user interacted recently)
+  // Verified 60-second active learning heartbeat (LEARNER only; ONLY fires when tab is visible AND user interacted recently)
   useEffect(() => {
-    if (!user) return;
+    if (!user || !isLearner) return;
 
     const markInteraction = () => {
       lastInteractionRef.current = Date.now();
@@ -114,7 +115,7 @@ export function GamificationProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('keydown', markInteraction);
       window.removeEventListener('scroll', markInteraction);
     };
-  }, [user]);
+  }, [user, isLearner]);
 
   const syncUiSkinPreference = useCallback(
     async (skin: UiSkin) => {

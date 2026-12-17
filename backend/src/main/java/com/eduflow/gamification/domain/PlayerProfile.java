@@ -49,6 +49,15 @@ public class PlayerProfile extends TenantAwareEntity {
     @Column(name = "last_active_hour_claim_date")
     private LocalDate lastActiveHourClaimDate;
 
+    @Column(name = "login_streak", nullable = false)
+    private int loginStreak = 0;
+
+    @Column(name = "longest_streak", nullable = false)
+    private int longestStreak = 0;
+
+    @Column(name = "cycle_day", nullable = false)
+    private int cycleDay = 0;
+
     public UUID getUserId() {
         return userId;
     }
@@ -127,5 +136,29 @@ public class PlayerProfile extends TenantAwareEntity {
 
     public void setLastActiveHourClaimDate(LocalDate lastActiveHourClaimDate) {
         this.lastActiveHourClaimDate = lastActiveHourClaimDate;
+    }
+
+    public int getLoginStreak() {
+        return loginStreak;
+    }
+
+    public void setLoginStreak(int loginStreak) {
+        this.loginStreak = Math.max(0, loginStreak);
+    }
+
+    public int getLongestStreak() {
+        return longestStreak;
+    }
+
+    public void setLongestStreak(int longestStreak) {
+        this.longestStreak = Math.max(0, longestStreak);
+    }
+
+    public int getCycleDay() {
+        return cycleDay;
+    }
+
+    public void setCycleDay(int cycleDay) {
+        this.cycleDay = Math.max(0, Math.min(7, cycleDay));
     }
 }

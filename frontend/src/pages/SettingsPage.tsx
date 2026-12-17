@@ -1,4 +1,4 @@
-import { Award, Check, Globe, Palette, ShieldCheck, Sparkles } from 'lucide-react';
+import { Award, Check, Flame, Globe, Palette, ShieldCheck, Sparkles } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { GameCard } from '../components/ui/GameCard';
 import { useAuth } from '../context/AuthContext';
@@ -9,8 +9,11 @@ import type { SupportedLanguage } from '../i18n/i18n';
 export function SettingsPage() {
   const { t, i18n } = useTranslation();
   const { user, syncLanguagePreference } = useAuth();
-  const { syncUiSkinPreference } = useGamification();
+  const { profile, rewardsStatus, syncUiSkinPreference } = useGamification();
   const { uiSkin, isGameSkin } = useThemeMode();
+  const isLearner = user?.role === 'LEARNER';
+  const loginStreak = rewardsStatus?.loginStreak ?? profile?.loginStreak ?? 0;
+  const longestStreak = rewardsStatus?.longestStreak ?? profile?.longestStreak ?? 0;
 
   const currentLang: SupportedLanguage = i18n.language === 'fr' ? 'fr' : 'en';
 
@@ -142,6 +145,19 @@ export function SettingsPage() {
           <p className="text-xs text-slate-500">
             {user ? t(`roles.${user.role}`) : ''} · {user?.establishmentName}
           </p>
+          {isLearner && (
+            <div
+              data-testid="profile-streak-card"
+              className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-orange-200 bg-orange-50/80 px-3 py-2 text-xs font-bold text-orange-900"
+            >
+              <Flame className="h-4 w-4 text-orange-500" />
+              <span>{t('rewards.streakCount', { count: loginStreak })}</span>
+              <span className="text-orange-300">•</span>
+              <span className="font-semibold text-orange-700">
+                {t('rewards.longestStreakLabel', { count: longestStreak })}
+              </span>
+            </div>
+          )}
         </GameCard>
       </div>
     </main>

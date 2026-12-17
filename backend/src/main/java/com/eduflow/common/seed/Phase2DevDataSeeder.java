@@ -115,11 +115,11 @@ public class Phase2DevDataSeeder implements ApplicationRunner {
             return;
         }
 
-        Course cs101 = courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(mainEst.getId(), "CS101").orElse(null);
-        Course cs102 = courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(mainEst.getId(), "CS102").orElse(null);
+        Course cs101 = courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(mainEst.getId(), "ALGO101").orElse(null);
+        Course cs102 = courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(mainEst.getId(), "SQL101").orElse(null);
         User instructor = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "instructor@eduflow.dev").orElse(null);
         User proctor = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "proctor@eduflow.dev").orElse(null);
-        User learner2 = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner2@eduflow.dev").orElse(null);
+        User learner2 = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner@eduflow.dev").orElse(null);
 
         if (cs101 == null || cs102 == null || instructor == null) {
             log.warn("Skipping Phase 2 seed: Phase 1 base courses or instructor missing.");
@@ -232,7 +232,7 @@ public class Phase2DevDataSeeder implements ApplicationRunner {
         Instant now = Instant.now();
         Exam cs101Midterm = saveExam(
                 mainEst.getId(), cs101.getId(), instructor.getId(),
-                "CS-101 Official Proctored Midterm",
+                "ALGO-101 Official Proctored Midterm",
                 "High-stakes proctored midterm with randomized questions, AES-GCM subject encryption, and double-blind grading.",
                 ExamMode.OFFICIAL_PROCTORED,
                 now.minus(1, ChronoUnit.DAYS),
@@ -245,21 +245,21 @@ public class Phase2DevDataSeeder implements ApplicationRunner {
 
         Exam cs102Final = saveExam(
                 mainEst.getId(), cs102.getId(), instructor.getId(),
-                "CS-102 Examen Final SQL & ACID",
-                "Examen officiel en français avec double correction anonyme et surveillance temps réel.",
+                "SQL-101 Official Proctored Final",
+                "Official relational SQL & ACID exam with double-blind grading and real-time proctoring.",
                 ExamMode.OFFICIAL_PROCTORED,
                 now.minus(1, ChronoUnit.DAYS),
                 now.plus(30, ChronoUnit.DAYS),
                 60, 20.0,
                 new SelectionPolicy(2, 1, 1),
                 true, true, true,
-                "Consignes officielles : restez en mode plein écran. Sauvegarde automatique toutes les 10 secondes."
+                "Official Exam Rules: Stay in Fullscreen Focus Mode. Answers autosave every 10 seconds."
         );
 
         saveExam(
                 mainEst.getId(), cs101.getId(), instructor.getId(),
-                "CS-101 Quick Readiness Practice",
-                "Unproctored self-check quiz drawing directly from the CS-101 question bank.",
+                "ALGO-101 Quick Readiness Practice",
+                "Unproctored self-check quiz drawing directly from the ALGO-101 question bank.",
                 ExamMode.PRACTICE_QUIZ,
                 now.minus(1, ChronoUnit.DAYS),
                 now.plus(60, ChronoUnit.DAYS),

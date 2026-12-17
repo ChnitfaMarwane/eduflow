@@ -8,8 +8,6 @@ import com.eduflow.common.error.ApiException;
 import com.eduflow.common.error.ResourceNotFoundException;
 import com.eduflow.curriculum.domain.Course;
 import com.eduflow.curriculum.domain.CourseModule;
-import com.eduflow.curriculum.domain.Enrollment;
-import com.eduflow.curriculum.domain.EnrollmentStatus;
 import com.eduflow.curriculum.domain.GamificationConfig;
 import com.eduflow.curriculum.domain.Lesson;
 import com.eduflow.curriculum.domain.LessonProgress;
@@ -20,6 +18,7 @@ import com.eduflow.curriculum.repository.EnrollmentRepository;
 import com.eduflow.curriculum.repository.LessonProgressRepository;
 import com.eduflow.curriculum.repository.LessonRepository;
 import com.eduflow.curriculum.service.CurriculumJsonCodec;
+import com.eduflow.gamification.api.GamificationDtos.DailyCycleRewardItem;
 import com.eduflow.gamification.api.GamificationDtos.DailyQuestResponse;
 import com.eduflow.gamification.api.GamificationDtos.HeartbeatRequest;
 import com.eduflow.gamification.api.GamificationDtos.HeartbeatResponse;
@@ -68,8 +67,6 @@ public class GamificationRewardService {
 
     public static final int LESSON_COMPLETE_XP = 50;
     public static final int LESSON_COMPLETE_COINS = 10;
-    public static final int DAILY_LOGIN_XP = 50;
-    public static final int DAILY_LOGIN_COINS = 20;
     public static final int ACTIVE_HOUR_TARGET_MINUTES = 60;
     public static final int ACTIVE_HOUR_XP = 120;
     public static final int ACTIVE_HOUR_COINS = 50;
@@ -77,6 +74,19 @@ public class GamificationRewardService {
     public static final int QUICK_RECAP_COINS = 15;
     public static final int PRACTICE_QUIZ_PASS_XP = 40;
     public static final int PRACTICE_QUIZ_PASS_COINS = 15;
+
+    public record CycleRewardTier(int day, int xp, int coins, String badge, boolean megaChest) {
+    }
+
+    public static final List<CycleRewardTier> SEVEN_DAY_CYCLE_REWARDS = List.of(
+            new CycleRewardTier(1, 25, 10, "DAILY_EXPLORER", false),
+            new CycleRewardTier(2, 40, 15, null, false),
+            new CycleRewardTier(3, 60, 25, null, false),
+            new CycleRewardTier(4, 85, 35, null, false),
+            new CycleRewardTier(5, 115, 50, null, false),
+            new CycleRewardTier(6, 160, 70, null, false),
+            new CycleRewardTier(7, 250, 120, "SEVEN_DAY_CHAMPION", true)
+    );
 
     private static final String ACTIVE_MIN_KEY_PREFIX = "eduflow:active_minutes:";
 
@@ -130,7 +140,7 @@ public class GamificationRewardService {
 
     @Transactional
     public void processLessonCompleted(LessonCompletedEvent event) {
-        if (event.skippedByBoss()) {
+        if (event.skippedByBoss() || !profileService.isLearner(event.learnerId())) {
             return;
         }
         GamificationConfig cfg = resolveCourseConfig(event.courseId());
@@ -139,21 +149,25 @@ public class GamificationRewardService {
         }
         if (cfg.xpEnabled()) {
             String badge = cfg.badgesEnabled() ? "FIRST_LESSON_STEP" : null;
-            profileService.awardRewards(
+            profileService.awardCourseRewards(
                     event.establishmentId(),
                     event.learnerId(),
+                    event.courseId(),
                     LESSON_COMPLETE_XP,
                     LESSON_COMPLETE_COINS,
                     badge
             );
         }
         if (cfg.dailyQuestsEnabled()) {
-            advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.COMPLETE_LESSON, event.courseId(), 1);
+            advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.COMPLETE_LESSON, 1);
         }
     }
 
     @Transactional
     public void processChapterBossDefeated(ChapterBossDefeatedEvent event) {
+        if (!profileService.isLearner(event.learnerId())) {
+            return;
+        }
         GamificationConfig cfg = resolveCourseConfig(event.courseId());
         if (!cfg.enabled()) {
             return;
@@ -166,12 +180,15 @@ public class GamificationRewardService {
             }
         }
         if (cfg.dailyQuestsEnabled()) {
-            advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.DEFEAT_BOSS, event.courseId(), 1);
+            advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.DEFEAT_BOSS, 1);
         }
     }
 
     @Transactional
     public void processFinalBossDefeated(FinalBossDefeatedEvent event) {
+        if (!profileService.isLearner(event.learnerId())) {
+            return;
+        }
         GamificationConfig cfg = resolveCourseConfig(event.courseId());
         if (!cfg.enabled()) {
             return;
@@ -180,58 +197,124 @@ public class GamificationRewardService {
             profileService.awardRewards(event.establishmentId(), event.learnerId(), 0, 0, "COURSE_CITADEL_CHAMPION");
         }
         if (cfg.dailyQuestsEnabled()) {
-            advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.DEFEAT_BOSS, event.courseId(), 1);
+            advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.DEFEAT_BOSS, 1);
         }
     }
 
     @Transactional
     public void processQuizSubmitted(QuizSubmittedEvent event) {
-        if (!event.practiceOnly() || !event.passed()) {
+        if (!event.practiceOnly() || !profileService.isLearner(event.learnerId())) {
             return;
         }
+        int answered = Math.max(1, event.questionsAnswered());
         if (event.courseId() != null) {
             GamificationConfig cfg = resolveCourseConfig(event.courseId());
-            if (!cfg.enabled() || !cfg.xpEnabled()) {
+            if (!cfg.enabled()) {
                 return;
             }
-        }
-        if ("QUICK_RECAP".equals(event.sourceKey())) {
-            advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.QUICK_RECAP, event.courseId(), 1);
+            if (cfg.dailyQuestsEnabled()) {
+                advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.PRACTICE_QUESTIONS, answered);
+            }
+            if ("QUICK_RECAP".equals(event.sourceKey())) {
+                if (event.passed() && cfg.dailyQuestsEnabled()) {
+                    advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.QUICK_RECAP, 1);
+                }
+                return;
+            }
+            if (event.sourceKey() != null && (event.sourceKey().startsWith("CHAPTER_BOSS:") || event.sourceKey().startsWith("FINAL_BOSS:"))) {
+                // Boss XP is already awarded synchronously in BossProgressionService
+                return;
+            }
+            if (event.passed() && cfg.xpEnabled()) {
+                profileService.awardCourseRewards(
+                        event.establishmentId(),
+                        event.learnerId(),
+                        event.courseId(),
+                        PRACTICE_QUIZ_PASS_XP,
+                        PRACTICE_QUIZ_PASS_COINS,
+                        null
+                );
+            }
             return;
         }
-        profileService.awardRewards(
-                event.establishmentId(),
-                event.learnerId(),
-                PRACTICE_QUIZ_PASS_XP,
-                PRACTICE_QUIZ_PASS_COINS,
-                null
-        );
+
+        advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.PRACTICE_QUESTIONS, answered);
+        if ("QUICK_RECAP".equals(event.sourceKey())) {
+            if (event.passed()) {
+                advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.QUICK_RECAP, 1);
+            }
+            return;
+        }
+        if (event.passed()) {
+            profileService.awardRewards(
+                    event.establishmentId(),
+                    event.learnerId(),
+                    PRACTICE_QUIZ_PASS_XP,
+                    PRACTICE_QUIZ_PASS_COINS,
+                    null
+            );
+        }
     }
 
     @Transactional
     public void processActiveMinuteRecorded(ActiveMinuteRecordedEvent event) {
-        advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.ACTIVE_MINUTES, null, 1);
+        if (!profileService.isLearner(event.learnerId())) {
+            return;
+        }
+        advanceQuestProgress(event.establishmentId(), event.learnerId(), QuestType.ACTIVE_MINUTES, 1);
     }
 
     // =========================================================================
-    // Daily Login Reward + 1-Hour Active Learning Bonus & Heartbeat
+    // 7-Day Rolling Daily Login Reward + Streak + 1-Hour Active Learning Bonus
     // =========================================================================
 
     @Transactional
     public RewardsStatusResponse getRewardsStatus(AuthenticatedUser principal) {
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        assertLearner(principal);
+        return getRewardsStatusForDate(principal, LocalDate.now(ZoneOffset.UTC));
+    }
+
+    @Transactional
+    public RewardsStatusResponse getRewardsStatusForDate(AuthenticatedUser principal, LocalDate today) {
         PlayerProfile profile = profileService.getOrCreateProfile(principal.establishmentId(), principal.userId());
         int activeMinutes = getActiveMinutesToday(principal.userId(), today);
 
         boolean dailyClaimed = today.equals(profile.getLastDailyLoginClaimDate());
+        int effectiveStreak = PlayerProfileService.computeEffectiveStreak(profile, today);
+        int activeCycleDay = PlayerProfileService.computeEffectiveCycleDay(profile, today);
+        CycleRewardTier activeTier = rewardTierForDay(activeCycleDay);
+
+        List<DailyCycleRewardItem> cycleItems = SEVEN_DAY_CYCLE_REWARDS.stream()
+                .map(tier -> {
+                    boolean isClaimed = dailyClaimed
+                            ? tier.day() <= activeCycleDay
+                            : tier.day() < activeCycleDay;
+                    boolean isCurrent = tier.day() == activeCycleDay;
+                    return new DailyCycleRewardItem(
+                            tier.day(),
+                            tier.xp(),
+                            tier.coins(),
+                            tier.badge(),
+                            tier.megaChest(),
+                            isClaimed,
+                            isCurrent
+                    );
+                })
+                .toList();
+
         boolean hourClaimed = today.equals(profile.getLastActiveHourClaimDate());
         boolean hourUnlocked = activeMinutes >= ACTIVE_HOUR_TARGET_MINUTES;
 
         return new RewardsStatusResponse(
                 today,
                 dailyClaimed,
-                DAILY_LOGIN_XP,
-                DAILY_LOGIN_COINS,
+                activeTier.xp(),
+                activeTier.coins(),
+                activeTier.badge(),
+                effectiveStreak,
+                profile.getLongestStreak(),
+                activeCycleDay,
+                cycleItems,
                 activeMinutes,
                 ACTIVE_HOUR_TARGET_MINUTES,
                 hourUnlocked,
@@ -243,31 +326,58 @@ public class GamificationRewardService {
 
     @Transactional
     public RewardClaimResponse claimDailyLoginReward(AuthenticatedUser principal) {
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        assertLearner(principal);
+        return claimDailyLoginRewardForDate(principal, LocalDate.now(ZoneOffset.UTC));
+    }
+
+    @Transactional
+    public RewardClaimResponse claimDailyLoginRewardForDate(AuthenticatedUser principal, LocalDate today) {
+        assertLearner(principal);
         PlayerProfile profile = profileService.getOrCreateProfile(principal.establishmentId(), principal.userId());
         if (today.equals(profile.getLastDailyLoginClaimDate())) {
             throw new ApiException(HttpStatus.CONFLICT, "DAILY_REWARD_ALREADY_CLAIMED", "Daily login chest already claimed today.");
         }
+
+        LocalDate lastClaim = profile.getLastDailyLoginClaimDate();
+        int nextStreak;
+        int nextCycleDay;
+        if (lastClaim != null && lastClaim.equals(today.minusDays(1))) {
+            // Consecutive day: increment streak and advance rolling 1..7 cycle
+            nextStreak = profile.getLoginStreak() + 1;
+            int prevCycle = profile.getCycleDay();
+            nextCycleDay = (prevCycle <= 0 || prevCycle >= 7) ? 1 : prevCycle + 1;
+        } else {
+            // First claim or missed at least 1 day: reset streak and rolling cycle to Day 1
+            nextStreak = 1;
+            nextCycleDay = 1;
+        }
+
+        profile.setLoginStreak(nextStreak);
+        profile.setLongestStreak(Math.max(profile.getLongestStreak(), nextStreak));
+        profile.setCycleDay(nextCycleDay);
         profile.setLastDailyLoginClaimDate(today);
         profileRepository.save(profile);
+
+        CycleRewardTier tier = rewardTierForDay(nextCycleDay);
         PlayerProfile updated = profileService.awardRewards(
                 principal.establishmentId(),
                 principal.userId(),
-                DAILY_LOGIN_XP,
-                DAILY_LOGIN_COINS,
-                "DAILY_EXPLORER"
+                tier.xp(),
+                tier.coins(),
+                tier.badge()
         );
         return new RewardClaimResponse(
-                "DAILY_LOGIN",
-                DAILY_LOGIN_XP,
-                DAILY_LOGIN_COINS,
+                tier.megaChest() ? "DAILY_LOGIN_MEGA_CHEST" : "DAILY_LOGIN",
+                tier.xp(),
+                tier.coins(),
                 profileService.toResponse(updated, principal.fullName()),
-                getRewardsStatus(principal)
+                getRewardsStatusForDate(principal, today)
         );
     }
 
     @Transactional
     public RewardClaimResponse claimActiveHourBonus(AuthenticatedUser principal) {
+        assertLearner(principal);
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         PlayerProfile profile = profileService.getOrCreateProfile(principal.establishmentId(), principal.userId());
         if (today.equals(profile.getLastActiveHourClaimDate())) {
@@ -295,12 +405,13 @@ public class GamificationRewardService {
                 ACTIVE_HOUR_XP,
                 ACTIVE_HOUR_COINS,
                 profileService.toResponse(updated, principal.fullName()),
-                getRewardsStatus(principal)
+                getRewardsStatusForDate(principal, today)
         );
     }
 
     @Transactional
     public HeartbeatResponse recordActiveHeartbeat(AuthenticatedUser principal, HeartbeatRequest request) {
+        assertLearner(principal);
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         if (!request.visible() || !request.recentlyInteracted()) {
             int current = getActiveMinutesToday(principal.userId(), today);
@@ -367,8 +478,13 @@ public class GamificationRewardService {
         return ACTIVE_MIN_KEY_PREFIX + userId + ":" + today;
     }
 
+    public static CycleRewardTier rewardTierForDay(int day) {
+        int clamped = Math.max(1, Math.min(7, day));
+        return SEVEN_DAY_CYCLE_REWARDS.get(clamped - 1);
+    }
+
     // =========================================================================
-    // Optional Course-Based Daily Quests (@Scheduled + Lazy Generation)
+    // General Platform-Wide Daily Quests (@Scheduled + Lazy Generation)
     // =========================================================================
 
     @Scheduled(cron = "0 5 0 * * *")
@@ -385,6 +501,7 @@ public class GamificationRewardService {
 
     @Transactional
     public List<DailyQuestResponse> getTodayQuests(AuthenticatedUser principal) {
+        assertLearner(principal);
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         List<DailyQuest> quests = ensureDailyQuestsForLearner(principal.establishmentId(), principal.userId(), today);
         return quests.stream().map(this::toQuestResponse).toList();
@@ -397,78 +514,51 @@ public class GamificationRewardService {
             return existing;
         }
 
-        List<Enrollment> enrollments = enrollmentRepository.findAllByEstablishmentIdAndLearnerId(establishmentId, learnerId).stream()
-                .filter(e -> e.getStatus() == EnrollmentStatus.ACTIVE || e.getStatus() == EnrollmentStatus.COMPLETED)
-                .toList();
-
-        List<Course> gamifiedCourses = new ArrayList<>();
-        for (Enrollment e : enrollments) {
-            courseRepository.findById(e.getCourseId()).ifPresent(c -> {
-                GamificationConfig cfg = jsonCodec.readGamificationConfig(c.getGamificationConfigJson());
-                if (cfg.enabled() && cfg.dailyQuestsEnabled()) {
-                    gamifiedCourses.add(c);
-                }
-            });
-        }
-
-        Course primaryCourse = gamifiedCourses.stream()
-                .filter(c -> "PLSQL101".equalsIgnoreCase(c.getStableKey()))
-                .findFirst()
-                .orElse(gamifiedCourses.isEmpty() ? null : gamifiedCourses.get(0));
-
         List<DailyQuest> created = new ArrayList<>();
 
-        // Quest 1: Complete 1 learning step in enrolled course
+        // Quest 1: Finish 2 lessons in any course
         DailyQuest q1 = new DailyQuest();
         q1.setEstablishmentId(establishmentId);
         q1.setLearnerId(learnerId);
         q1.setQuestDate(today);
-        if (primaryCourse != null) {
-            q1.setCourseId(primaryCourse.getId());
-            q1.setCourseCode(primaryCourse.getCode());
-            q1.setTitle("Complete 1 step in " + primaryCourse.getCode());
-            q1.setDescription("Finish any learning step in " + primaryCourse.getTitle() + " to advance your mastery.");
-        } else {
-            q1.setTitle("Complete 1 learning step");
-            q1.setDescription("Finish any lesson step in one of your enrolled courses.");
-        }
+        q1.setCourseId(null);
+        q1.setCourseCode(null);
+        q1.setTitle("Finish 2 lessons in any course");
+        q1.setDescription("Complete 2 learning steps across any of your enrolled courses.");
         q1.setQuestType(QuestType.COMPLETE_LESSON);
-        q1.setTargetCount(1);
+        q1.setTargetCount(2);
         q1.setXpReward(60);
         q1.setCoinsReward(25);
         created.add(questRepository.save(q1));
 
-        // Quest 2: Defeat 1 Chapter Boss (or Mastery Check)
+        // Quest 2: Defeat 1 Chapter Boss
         DailyQuest q2 = new DailyQuest();
         q2.setEstablishmentId(establishmentId);
         q2.setLearnerId(learnerId);
         q2.setQuestDate(today);
-        if (primaryCourse != null) {
-            q2.setCourseId(primaryCourse.getId());
-            q2.setCourseCode(primaryCourse.getCode());
-            q2.setTitle("Defeat a Chapter Boss in " + primaryCourse.getCode());
-            q2.setDescription("Score 70%+ in any Chapter Boss Arena or Module Mastery Check.");
-        } else {
-            q2.setTitle("Defeat 1 Chapter Boss");
-            q2.setDescription("Pass any Chapter Boss challenge with 70% or higher.");
-        }
+        q2.setCourseId(null);
+        q2.setCourseCode(null);
+        q2.setTitle("Defeat 1 Chapter Boss");
+        q2.setDescription("Score 70% or higher in any Chapter Boss Arena or Module Mastery Check.");
         q2.setQuestType(QuestType.DEFEAT_BOSS);
         q2.setTargetCount(1);
         q2.setXpReward(90);
         q2.setCoinsReward(40);
         created.add(questRepository.save(q2));
 
-        // Quest 3: Complete a Quick Recap ("Rappel Éclair")
+        // Quest 3: Answer 5 practice questions
         DailyQuest q3 = new DailyQuest();
         q3.setEstablishmentId(establishmentId);
         q3.setLearnerId(learnerId);
         q3.setQuestDate(today);
-        q3.setTitle("Ace 1 Quick Recap");
-        q3.setDescription("Review your last completed lesson's 3 key takeaways and answer the flash recall question.");
-        q3.setQuestType(QuestType.QUICK_RECAP);
-        q3.setTargetCount(1);
-        q3.setXpReward(45);
-        q3.setCoinsReward(20);
+        q3.setCourseId(null);
+        q3.setCourseCode(null);
+        q3.setTitle("Answer 5 practice questions");
+        q3.setDescription("Answer 5 practice questions across Quick Recaps, Boss Challenges, or practice quizzes.");
+        q3.setQuestType(QuestType.PRACTICE_QUESTIONS);
+        q3.setTargetCount(5);
+        q3.setXpReward(75);
+        q3.setCoinsReward(30);
         created.add(questRepository.save(q3));
 
         return created;
@@ -476,6 +566,7 @@ public class GamificationRewardService {
 
     @Transactional
     public RewardClaimResponse claimQuestReward(AuthenticatedUser principal, UUID questId) {
+        assertLearner(principal);
         DailyQuest quest = questRepository.findByIdAndLearnerId(questId, principal.userId())
                 .orElseThrow(() -> new ResourceNotFoundException("DailyQuest", questId));
         if (!quest.isCompleted()) {
@@ -503,17 +594,14 @@ public class GamificationRewardService {
         );
     }
 
-    private void advanceQuestProgress(UUID establishmentId, UUID learnerId, QuestType type, UUID courseId, int delta) {
+    private void advanceQuestProgress(UUID establishmentId, UUID learnerId, QuestType type, int delta) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
         List<DailyQuest> quests = ensureDailyQuestsForLearner(establishmentId, learnerId, today);
         for (DailyQuest q : quests) {
             if (q.getQuestType() != type || q.isCompleted()) {
                 continue;
             }
-            if (q.getCourseId() != null && courseId != null && !q.getCourseId().equals(courseId)) {
-                continue;
-            }
-            int next = Math.min(q.getTargetCount(), q.getCurrentCount() + delta);
+            int next = Math.min(q.getTargetCount(), q.getCurrentCount() + Math.max(1, delta));
             q.setCurrentCount(next);
             if (next >= q.getTargetCount()) {
                 q.setCompleted(true);
@@ -546,6 +634,7 @@ public class GamificationRewardService {
 
     @Transactional(readOnly = true)
     public QuickRecapResponse getQuickRecap(AuthenticatedUser principal) {
+        assertLearner(principal);
         List<LessonProgress> completed = progressRepository
                 .findAllByEstablishmentIdAndLearnerId(principal.establishmentId(), principal.userId())
                 .stream()
@@ -596,6 +685,7 @@ public class GamificationRewardService {
 
     @Transactional
     public QuickRecapAnswerResponse submitQuickRecapAnswer(AuthenticatedUser principal, QuickRecapAnswerRequest request) {
+        assertLearner(principal);
         Lesson lesson = lessonRepository.findByIdAndEstablishmentId(request.lessonId(), principal.establishmentId())
                 .orElseThrow(() -> new ResourceNotFoundException("Lesson", request.lessonId()));
         CourseModule mod = moduleRepository.findById(lesson.getModuleId()).orElse(null);
@@ -610,18 +700,19 @@ public class GamificationRewardService {
             if (allowXp) {
                 xpAwarded = QUICK_RECAP_XP;
                 coinsAwarded = QUICK_RECAP_COINS;
-                profileService.awardRewards(principal.establishmentId(), principal.userId(), xpAwarded, coinsAwarded, null);
+                profileService.awardCourseRewards(principal.establishmentId(), principal.userId(), courseId, xpAwarded, coinsAwarded, null);
             }
-            eventPublisher.publishEvent(new QuizSubmittedEvent(
-                    principal.establishmentId(),
-                    principal.userId(),
-                    courseId,
-                    "QUICK_RECAP",
-                    100.0,
-                    true,
-                    true
-            ));
         }
+        eventPublisher.publishEvent(new QuizSubmittedEvent(
+                principal.establishmentId(),
+                principal.userId(),
+                courseId,
+                "QUICK_RECAP",
+                correct ? 100.0 : 0.0,
+                correct,
+                true,
+                1
+        ));
 
         PlayerProfileResponse profile = profileService.getProfileResponse(principal);
         return new QuickRecapAnswerResponse(correct, "opt-a", xpAwarded, coinsAwarded, profile);
@@ -649,5 +740,15 @@ public class GamificationRewardService {
         return courseRepository.findById(courseId)
                 .map(c -> jsonCodec.readGamificationConfig(c.getGamificationConfigJson()))
                 .orElse(GamificationConfig.fullGame());
+    }
+
+    private void assertLearner(AuthenticatedUser principal) {
+        if (principal.role() != Role.LEARNER) {
+            throw new ApiException(
+                    HttpStatus.FORBIDDEN,
+                    "LEARNER_ONLY_FEATURE",
+                    "Daily rewards, streaks, and daily quests are strictly for learner accounts."
+            );
+        }
     }
 }

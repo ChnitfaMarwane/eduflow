@@ -24,13 +24,27 @@ import type {
   BossBattleStart,
   BossBattleSubmitResult,
   BossQuestionView,
+  RankTier,
 } from '../../types/gamification';
 
 interface BossArenaModalProps {
   battle: BossBattleStart;
+  previousLevel?: number;
+  previousRankTier?: RankTier;
   onClose: () => void;
   onCompleted: (result: BossBattleSubmitResult) => void;
 }
+
+const CONFETTI_PIECES = [
+  { id: 1, x: -130, y: -75, color: '#F59E0B', delay: 0 },
+  { id: 2, x: -85, y: -95, color: '#10B981', delay: 0.05 },
+  { id: 3, x: -35, y: -110, color: '#38BDF8', delay: 0.1 },
+  { id: 4, x: 35, y: -108, color: '#A855F7', delay: 0.08 },
+  { id: 5, x: 90, y: -92, color: '#F43F5E', delay: 0.04 },
+  { id: 6, x: 135, y: -70, color: '#FBBF24', delay: 0.12 },
+  { id: 7, x: -105, y: -45, color: '#34D399', delay: 0.14 },
+  { id: 8, x: 110, y: -48, color: '#60A5FA', delay: 0.06 },
+];
 
 interface FloatingDamage {
   id: number;
@@ -38,7 +52,13 @@ interface FloatingDamage {
   critical: boolean;
 }
 
-export function BossArenaModal({ battle, onClose, onCompleted }: BossArenaModalProps) {
+export function BossArenaModal({
+  battle,
+  previousLevel,
+  previousRankTier,
+  onClose,
+  onCompleted,
+}: BossArenaModalProps) {
   const { t } = useTranslation();
   const { isGameSkin } = useThemeMode();
 
@@ -144,6 +164,18 @@ export function BossArenaModal({ battle, onClose, onCompleted }: BossArenaModalP
   };
 
   const hpPct = Math.max(0, Math.min(100, Math.round((bossHp / Math.max(1, battle.maxHp)) * 100)));
+  const leveledUp = Boolean(
+    result?.victory &&
+      previousLevel !== undefined &&
+      result.profile &&
+      result.profile.level > previousLevel
+  );
+  const rankedUp = Boolean(
+    result?.victory &&
+      previousRankTier !== undefined &&
+      result.profile &&
+      result.profile.rankTier !== previousRankTier
+  );
 
   // =========================================================================
   // CLASSIC SKIN — Clean, Calm "Module Mastery Check (Test Out)"
@@ -217,7 +249,28 @@ export function BossArenaModal({ battle, onClose, onCompleted }: BossArenaModalP
                 )}
                 {result.xpAwarded > 0 && (
                   <p className="mt-2 text-xs font-semibold text-slate-700">
-                    +{result.xpAwarded} XP · +{result.coinsAwarded} {t('game.coins')}
+                    +{result.xpAwarded} XP
+                    {result.fastTrackSkip && battle.fastTrackBonusXp > 0
+                      ? ` (${t('boss.fastTrackBonusIncluded', { bonus: battle.fastTrackBonusXp })})`
+                      : ''}
+                    {' · '}+{result.coinsAwarded} {t('game.coins')}
+                  </p>
+                )}
+                {leveledUp && result.profile && (
+                  <p className="mt-1 text-xs font-bold text-[#0056D2]">
+                    {t('boss.levelUpNotice', { from: previousLevel, to: result.profile.level })}
+                  </p>
+                )}
+                {rankedUp && result.profile && (
+                  <p className="mt-1 text-xs font-bold text-amber-700">
+                    {t('boss.rankUpNotice', {
+                      rank: t(`ranks.${result.profile.rankTier}`),
+                    })}
+                  </p>
+                )}
+                {result.victory && result.unlockedFinalBoss && (
+                  <p className="mt-1 text-xs font-bold text-amber-700">
+                    {t('boss.unlockedFinalBossNotice')}
                   </p>
                 )}
               </div>
@@ -242,8 +295,13 @@ export function BossArenaModal({ battle, onClose, onCompleted }: BossArenaModalP
               </div>
 
               <div className="flex justify-end">
-                <GameButton type="button" variant="nav" onClick={onClose}>
-                  {t('boss.continueCourse')}
+                <GameButton
+                  type="button"
+                  variant="nav"
+                  data-testid="boss-victory-back-btn"
+                  onClick={onClose}
+                >
+                  {t('boss.backToCourse')}
                 </GameButton>
               </div>
             </div>
@@ -462,21 +520,54 @@ export function BossArenaModal({ battle, onClose, onCompleted }: BossArenaModalP
               animate={{ opacity: 1, scale: 1 }}
               className="space-y-5"
             >
-              {/* Victory Chest / Defeat Banner */}
+              {/* Victory Chest / Defeat Banner with Confetti Sparkles */}
               <div
-                className={`rounded-3xl border-2 p-6 text-center ${
+                data-testid={result.victory ? 'boss-victory-modal' : 'boss-defeat-modal'}
+                className={`relative overflow-hidden rounded-3xl border-2 p-6 text-center ${
                   result.victory
                     ? 'border-amber-300 bg-gradient-to-b from-amber-50 via-yellow-50 to-emerald-50'
                     : 'border-rose-300 bg-rose-50'
                 }`}
               >
-                <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-b-4 border-amber-600 bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-lg">
+                {result.victory && (
+                  <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
+                    {CONFETTI_PIECES.map((p) => (
+                      <motion.span
+                        key={p.id}
+                        initial={{ opacity: 0, x: 0, y: 0, scale: 0.4, rotate: 0 }}
+                        animate={{
+                          opacity: [0, 1, 1, 0],
+                          x: p.x,
+                          y: p.y,
+                          scale: [0.4, 1.2, 1],
+                          rotate: [0, 160, 320],
+                        }}
+                        transition={{ duration: 1.4, delay: p.delay, ease: 'easeOut' }}
+                        style={{ backgroundColor: p.color }}
+                        className="absolute h-2.5 w-2.5 rounded-sm"
+                      />
+                    ))}
+                  </div>
+                )}
+
+                <motion.div
+                  initial={result.victory ? { scale: 0.6, rotate: -12 } : false}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ type: 'spring', stiffness: 280, damping: 16 }}
+                  className="relative z-10 mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl border-b-4 border-amber-600 bg-gradient-to-br from-amber-300 to-amber-500 text-amber-950 shadow-lg"
+                >
                   {result.victory ? <Trophy className="h-8 w-8" /> : <Swords className="h-8 w-8" />}
-                </div>
-                <h3 className="font-display text-2xl font-bold text-slate-900">
+                </motion.div>
+                {result.victory && (
+                  <span className="relative z-10 mb-1 inline-flex items-center gap-1 rounded-full bg-emerald-100 px-3 py-0.5 font-display text-[11px] font-extrabold text-emerald-800">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    {t('boss.defeatedBadge')}
+                  </span>
+                )}
+                <h3 className="relative z-10 font-display text-2xl font-bold text-slate-900">
                   {result.victory ? t('boss.victoryChestTitle') : t('boss.defeatTitle')}
                 </h3>
-                <p className="mt-1 text-sm font-semibold text-slate-700">
+                <p className="relative z-10 mt-1 text-sm font-semibold text-slate-700">
                   {t('boss.scoreSummary', {
                     correct: result.correctCount,
                     total: result.totalQuestions,
@@ -486,17 +577,34 @@ export function BossArenaModal({ battle, onClose, onCompleted }: BossArenaModalP
 
                 {/* Reward Pills */}
                 {result.victory && (
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  <div className="relative z-10 mt-4 flex flex-wrap items-center justify-center gap-2.5">
                     {result.xpAwarded > 0 && (
                       <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-amber-100 px-3.5 py-1 font-display text-xs font-bold text-amber-900">
                         <Sparkles className="h-4 w-4 text-amber-600" />
                         +{result.xpAwarded} XP
+                        {result.fastTrackSkip && battle.fastTrackBonusXp > 0 && (
+                          <span className="text-[10px] text-amber-700">
+                            ({t('boss.fastTrackBonusIncluded', { bonus: battle.fastTrackBonusXp })})
+                          </span>
+                        )}
                       </span>
                     )}
                     {result.coinsAwarded > 0 && (
                       <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-yellow-300 bg-yellow-100 px-3.5 py-1 font-display text-xs font-bold text-yellow-900">
                         <Coins className="h-4 w-4 text-yellow-600" />
                         +{result.coinsAwarded} {t('game.coins')}
+                      </span>
+                    )}
+                    {leveledUp && result.profile && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-sky-300 bg-sky-100 px-3.5 py-1 font-display text-xs font-extrabold text-sky-900">
+                        <Crown className="h-4 w-4 text-sky-600" />
+                        {t('boss.levelUpNotice', { from: previousLevel, to: result.profile.level })}
+                      </span>
+                    )}
+                    {rankedUp && result.profile && (
+                      <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-indigo-300 bg-indigo-100 px-3.5 py-1 font-display text-xs font-extrabold text-indigo-900">
+                        <Award className="h-4 w-4 text-indigo-600" />
+                        {t('boss.rankUpNotice', { rank: t(`ranks.${result.profile.rankTier}`) })}
                       </span>
                     )}
                     {result.ambushCorrect && (
@@ -557,7 +665,13 @@ export function BossArenaModal({ battle, onClose, onCompleted }: BossArenaModalP
               </div>
 
               <div className="flex justify-center">
-                <GameButton type="button" variant="play" size="lg" onClick={onClose}>
+                <GameButton
+                  type="button"
+                  variant="play"
+                  size="lg"
+                  data-testid="boss-victory-back-btn"
+                  onClick={onClose}
+                >
                   <Sparkles className="h-4 w-4" />
                   <span>{t('boss.returnToMap')}</span>
                 </GameButton>

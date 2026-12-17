@@ -68,6 +68,9 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
                 coins: 180,
                 badges: ['FIRST_LESSON_STEP'],
                 leaderboardRank: 2,
+                loginStreak: 3,
+                longestStreak: 3,
+                cycleDay: 4,
               }),
           });
         }
@@ -78,14 +81,80 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
               Promise.resolve({
                 todayUtc: '2026-12-17',
                 dailyLoginClaimed: false,
-                dailyLoginXp: 50,
-                dailyLoginCoins: 20,
+                dailyLoginXp: 85,
+                dailyLoginCoins: 35,
+                dailyLoginBadge: null,
+                loginStreak: 3,
+                longestStreak: 3,
+                cycleDay: 4,
+                cycleRewards: [
+                  { day: 1, xp: 25, coins: 10, badge: 'DAILY_EXPLORER', megaChest: false, claimed: true, current: false },
+                  { day: 2, xp: 40, coins: 15, badge: null, megaChest: false, claimed: true, current: false },
+                  { day: 3, xp: 60, coins: 25, badge: null, megaChest: false, claimed: true, current: false },
+                  { day: 4, xp: 85, coins: 35, badge: null, megaChest: false, claimed: false, current: true },
+                  { day: 5, xp: 115, coins: 50, badge: null, megaChest: false, claimed: false, current: false },
+                  { day: 6, xp: 160, coins: 70, badge: null, megaChest: false, claimed: false, current: false },
+                  { day: 7, xp: 250, coins: 120, badge: 'SEVEN_DAY_CHAMPION', megaChest: true, claimed: false, current: false },
+                ],
                 activeMinutesToday: 12,
                 activeHourTargetMinutes: 60,
                 activeHourUnlocked: false,
                 activeHourClaimed: false,
                 activeHourXp: 120,
                 activeHourCoins: 50,
+              }),
+          });
+        }
+        if (url === '/api/v1/gamification/rewards/daily-login') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                rewardKind: 'DAILY_LOGIN',
+                xpAwarded: 85,
+                coinsAwarded: 35,
+                profile: {
+                  userId: 'user-1',
+                  fullName: 'Amine Benali',
+                  uiSkin: 'GAME',
+                  xp: 1535,
+                  level: 7,
+                  currentLevelFloorXp: 1500,
+                  nextLevelXp: 1750,
+                  rankTier: 'GOLD',
+                  avatarId: 'explorer-1',
+                  coins: 215,
+                  badges: ['FIRST_LESSON_STEP'],
+                  leaderboardRank: 1,
+                  loginStreak: 4,
+                  longestStreak: 4,
+                  cycleDay: 4,
+                },
+                rewardsStatus: {
+                  todayUtc: '2026-12-17',
+                  dailyLoginClaimed: true,
+                  dailyLoginXp: 85,
+                  dailyLoginCoins: 35,
+                  dailyLoginBadge: null,
+                  loginStreak: 4,
+                  longestStreak: 4,
+                  cycleDay: 4,
+                  cycleRewards: [
+                    { day: 1, xp: 25, coins: 10, badge: 'DAILY_EXPLORER', megaChest: false, claimed: true, current: false },
+                    { day: 2, xp: 40, coins: 15, badge: null, megaChest: false, claimed: true, current: false },
+                    { day: 3, xp: 60, coins: 25, badge: null, megaChest: false, claimed: true, current: false },
+                    { day: 4, xp: 85, coins: 35, badge: null, megaChest: false, claimed: true, current: true },
+                    { day: 5, xp: 115, coins: 50, badge: null, megaChest: false, claimed: false, current: false },
+                    { day: 6, xp: 160, coins: 70, badge: null, megaChest: false, claimed: false, current: false },
+                    { day: 7, xp: 250, coins: 120, badge: 'SEVEN_DAY_CHAMPION', megaChest: true, claimed: false, current: false },
+                  ],
+                  activeMinutesToday: 12,
+                  activeHourTargetMinutes: 60,
+                  activeHourUnlocked: false,
+                  activeHourClaimed: false,
+                  activeHourXp: 120,
+                  activeHourCoins: 50,
+                },
               }),
           });
         }
@@ -171,5 +240,67 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
     expect(cloudOverlay.querySelectorAll('[data-cloud-layer="back"]').length).toBeGreaterThanOrEqual(2);
     expect(cloudOverlay.querySelectorAll('[data-cloud-layer="mid"]').length).toBeGreaterThanOrEqual(2);
     expect(cloudOverlay.querySelectorAll('[data-cloud-layer="front"]').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows Streak & 7-Day Daily Reward modal for learners and hides top HUD chest after claiming', async () => {
+    window.localStorage.setItem('eduflow_access_token', 'fake-jwt');
+    window.history.pushState({}, '', '/');
+    const user = userEvent.setup();
+
+    render(<App />);
+
+    expect(await screen.findByTestId('hud-streak-counter')).toHaveTextContent('3');
+    const hudChestBtn = await screen.findByTestId('hud-daily-chest-btn');
+    await user.click(hudChestBtn);
+
+    // 7-day rolling modal shows all 7 days
+    expect(await screen.findByTestId('daily-reward-modal')).toBeInTheDocument();
+    expect(screen.getByTestId('daily-cycle-day-1')).toBeInTheDocument();
+    expect(screen.getByTestId('daily-cycle-day-7')).toBeInTheDocument();
+
+    // Claim Day 4 -> top HUD daily chest disappears immediately
+    await user.click(screen.getByTestId('claim-daily-reward-btn'));
+    await waitFor(() => {
+      expect(screen.queryByTestId('hud-daily-chest-btn')).not.toBeInTheDocument();
+    });
+    expect(screen.getByTestId('hud-streak-counter')).toHaveTextContent('4');
+  });
+
+  it('hides XP bar, streak counter, daily chest, and quests for Professor (INSTRUCTOR) accounts', async () => {
+    window.localStorage.setItem('eduflow_access_token', 'fake-prof-jwt');
+    window.history.pushState({}, '', '/');
+
+    const baseFetch = globalThis.fetch as ReturnType<typeof vi.fn>;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+        if (url === '/api/v1/auth/me') {
+          return Promise.resolve({
+            ok: true,
+            json: () =>
+              Promise.resolve({
+                id: 'prof-1',
+                establishmentId: 'est-1',
+                establishmentCode: 'EDUFLOW-MAIN',
+                establishmentName: 'EduFlow Academy',
+                email: 'instructor@eduflow.dev',
+                fullName: 'Dr. Sarah Jenkins',
+                role: 'INSTRUCTOR',
+                preferredLanguage: 'en',
+                createdAt: '2026-12-17T18:00:00Z',
+              }),
+          });
+        }
+        return baseFetch(url, init);
+      })
+    );
+
+    render(<App />);
+
+    expect((await screen.findAllByText(/Dr\. Sarah Jenkins/)).length).toBeGreaterThanOrEqual(1);
+    expect(screen.queryByTestId('hud-xp-bar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('hud-streak-counter')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('hud-daily-chest-btn')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('game-widgets-panel')).not.toBeInTheDocument();
   });
 });
