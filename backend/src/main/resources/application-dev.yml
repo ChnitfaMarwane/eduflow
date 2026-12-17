@@ -21,6 +21,8 @@ management:
 eduflow:
   seed:
     enabled: true
+  dev:
+    fun-leaderboard-legends: true
 
 logging:
   level:

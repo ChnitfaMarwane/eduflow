@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion';
-import { Crown, Globe, GraduationCap, KeyRound, ShieldCheck } from 'lucide-react';
+import { Crown, Globe, GraduationCap, KeyRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { CloudTransition, type CloudPhase } from '../components/ui/CloudTransition';
@@ -8,16 +8,6 @@ import { useAuth } from '../context/AuthContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SupportedLanguage } from '../i18n/i18n';
 import { ApiError } from '../services/apiClient';
-import type { Role } from '../types/eduflow';
-
-const QUICK_DEV_ACCOUNTS: Array<{ email: string; role: Role; tag?: string }> = [
-  { email: 'learner@eduflow.dev', role: 'LEARNER', tag: 'Advanced' },
-  { email: 'fresh@eduflow.dev', role: 'LEARNER', tag: 'Fresh' },
-  { email: 'instructor@eduflow.dev', role: 'INSTRUCTOR' },
-  { email: 'manager@eduflow.dev', role: 'PEDAGOGICAL_MANAGER' },
-  { email: 'proctor@eduflow.dev', role: 'PROCTOR' },
-  { email: 'admin@eduflow.dev', role: 'ADMIN' },
-];
 
 export function LoginPage() {
   const { t, i18n } = useTranslation();
@@ -29,7 +19,6 @@ export function LoginPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const [showDevHelper, setShowDevHelper] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const currentLang: SupportedLanguage = i18n.language === 'fr' ? 'fr' : 'en';
@@ -195,7 +184,6 @@ export function LoginPage() {
               autoComplete="email"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder={isProfessor ? 'instructor@eduflow.dev' : 'learner@eduflow.dev'}
               className="skin-input"
             />
           </div>
@@ -208,11 +196,9 @@ export function LoginPage() {
               id="login-password"
               type="password"
               required
-              minLength={8}
               autoComplete="current-password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
               className="skin-input"
             />
           </div>
@@ -266,38 +252,6 @@ export function LoginPage() {
               </>
             )}
           </button>
-        </div>
-
-        {/* Discreet Collapsible Dev Quick-Access Drawer */}
-        <div className="mt-3 text-center">
-          <button
-            type="button"
-            onClick={() => setShowDevHelper((prev) => !prev)}
-            className="inline-flex items-center gap-1 text-[11px] font-semibold text-slate-400 hover:text-slate-600"
-          >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>{t('auth.devQuickAccess')}</span>
-          </button>
-
-          {showDevHelper && (
-            <div className="mt-2.5 grid grid-cols-2 gap-1.5 text-left">
-              {QUICK_DEV_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void performLogin(acc.email, 'EduFlow2026!')}
-                  className="rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 hover:border-sky-400 hover:bg-sky-50"
-                >
-                  <div className="truncate font-bold">
-                    {t(`roles.${acc.role}`)}
-                    {acc.tag ? ` (${acc.tag})` : ''}
-                  </div>
-                  <div className="truncate font-mono text-[10px] text-slate-500">{acc.email}</div>
-                </button>
-              ))}
-            </div>
-          )}
         </div>
       </motion.main>
     </div>

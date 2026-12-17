@@ -145,7 +145,11 @@ public class DevDataSeeder implements ApplicationRunner {
         });
 
         // Core accounts in EDUFLOW-MAIN (idempotent)
-        User advancedLearner = ensureUser(mainEst.getId(), "learner@eduflow.dev", "Amine Benali", Role.LEARNER, "en", encodedPassword);
+        String testLearnerPassword = passwordEncoder.encode("test");
+        User advancedLearner = ensureUser(mainEst.getId(), "test@test.com", "CHNITFA Marwane", Role.LEARNER, "en", testLearnerPassword);
+        advancedLearner.setFullName("CHNITFA Marwane");
+        advancedLearner.setPasswordHash(testLearnerPassword);
+        advancedLearner = userRepository.save(advancedLearner);
         User freshLearner = ensureUser(mainEst.getId(), "fresh@eduflow.dev", "Claire Moreau", Role.LEARNER, "fr", encodedPassword);
         User instructor = ensureUser(mainEst.getId(), "instructor@eduflow.dev", "Dr. Sarah Jenkins", Role.INSTRUCTOR, "en", encodedPassword);
         User manager = ensureUser(mainEst.getId(), "manager@eduflow.dev", "Prof. Karim Mansouri", Role.PEDAGOGICAL_MANAGER, "fr", encodedPassword);
