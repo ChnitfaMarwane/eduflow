@@ -29,14 +29,14 @@ import java.util.List;
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final JwtService jwtService;
-    private final String[] allowedOrigins;
+    private final String[] allowedOriginPatterns;
 
     public WebSocketConfig(
             JwtService jwtService,
-            @Value("${eduflow.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}") String allowedOriginsCsv
+            @Value("${eduflow.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*,https://*.trycloudflare.com}") String allowedOriginsCsv
     ) {
         this.jwtService = jwtService;
-        this.allowedOrigins = Arrays.stream(allowedOriginsCsv.split(","))
+        this.allowedOriginPatterns = Arrays.stream(allowedOriginsCsv.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toArray(String[]::new);
@@ -51,7 +51,7 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
         registry.addEndpoint("/ws")
-                .setAllowedOrigins(allowedOrigins);
+                .setAllowedOriginPatterns(allowedOriginPatterns);
     }
 
     @Override

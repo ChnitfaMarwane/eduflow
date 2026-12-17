@@ -41,14 +41,12 @@ public class SecurityConfig {
                 .exceptionHandling(ex -> ex.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
+                                "/error",
                                 "/actuator/health",
                                 "/actuator/health/**",
                                 "/actuator/info",
                                 "/api/v1/system/**",
-                                "/api/v1/auth/register",
-                                "/api/v1/auth/login",
-                                "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout",
+                                "/api/v1/auth/**",
                                 "/ws/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",

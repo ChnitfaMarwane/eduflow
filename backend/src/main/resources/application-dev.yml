@@ -19,6 +19,8 @@ management:
       show-details: always
 
 eduflow:
+  cors:
+    allowed-origins: http://localhost:*,http://127.0.0.1:*,https://*.trycloudflare.com
   seed:
     enabled: true
   dev:

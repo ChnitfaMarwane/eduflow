@@ -13,12 +13,12 @@ import java.util.List;
 @Configuration
 public class CorsConfig {
 
-    private final List<String> allowedOrigins;
+    private final List<String> allowedOriginPatterns;
 
     public CorsConfig(
-            @Value("${eduflow.cors.allowed-origins:http://localhost:5173,http://127.0.0.1:5173}") String allowedOriginsCsv
+            @Value("${eduflow.cors.allowed-origins:http://localhost:*,http://127.0.0.1:*,https://*.trycloudflare.com}") String allowedOriginsCsv
     ) {
-        this.allowedOrigins = Arrays.stream(allowedOriginsCsv.split(","))
+        this.allowedOriginPatterns = Arrays.stream(allowedOriginsCsv.split(","))
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .toList();
@@ -27,9 +27,9 @@ public class CorsConfig {
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration config = new CorsConfiguration();
-        config.setAllowedOrigins(allowedOrigins);
+        config.setAllowedOriginPatterns(allowedOriginPatterns);
         config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
-        config.setAllowedHeaders(List.of("Authorization", "Content-Type", "X-Establishment-Id", "X-Request-Id", "Accept-Language"));
+        config.setAllowedHeaders(List.of("*"));
         config.setExposedHeaders(List.of("X-RateLimit-Remaining", "X-Request-Id"));
         config.setAllowCredentials(true);
         config.setMaxAge(3600L);
