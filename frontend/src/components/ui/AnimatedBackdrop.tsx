@@ -8,29 +8,31 @@ interface AnimatedBackdropProps {
 }
 
 const PARTICLES = [
-  { left: '6%', top: '82%', size: 6, delay: '0s', dur: '11s' },
-  { left: '16%', top: '70%', size: 8, delay: '1.8s', dur: '14s' },
-  { left: '28%', top: '88%', size: 5, delay: '3.2s', dur: '12s' },
-  { left: '41%', top: '76%', size: 7, delay: '0.9s', dur: '15s' },
-  { left: '54%', top: '90%', size: 6, delay: '2.4s', dur: '13s' },
-  { left: '67%', top: '74%', size: 9, delay: '4.1s', dur: '16s' },
-  { left: '78%', top: '85%', size: 5, delay: '1.2s', dur: '11.5s' },
-  { left: '89%', top: '78%', size: 7, delay: '2.9s', dur: '14.5s' },
-  { left: '22%', top: '42%', size: 4, delay: '0.5s', dur: '10s' },
-  { left: '73%', top: '38%', size: 5, delay: '3.6s', dur: '12.5s' },
-  { left: '48%', top: '52%', size: 4, delay: '1.6s', dur: '13.5s' },
-  { left: '93%', top: '46%', size: 6, delay: '0.3s', dur: '15s' },
+  { left: '5%', top: '86%', size: 12, delay: '0s', dur: '10s', shape: 'circle', tone: 0 },
+  { left: '13%', top: '72%', size: 15, delay: '1.4s', dur: '13s', shape: 'diamond', tone: 1 },
+  { left: '22%', top: '90%', size: 10, delay: '2.6s', dur: '11s', shape: 'circle', tone: 2 },
+  { left: '31%', top: '78%', size: 14, delay: '0.7s', dur: '14s', shape: 'ring', tone: 0 },
+  { left: '42%', top: '88%', size: 12, delay: '2.1s', dur: '12s', shape: 'diamond', tone: 1 },
+  { left: '52%', top: '76%', size: 16, delay: '3.4s', dur: '15s', shape: 'circle', tone: 2 },
+  { left: '63%', top: '92%', size: 11, delay: '1.1s', dur: '10.5s', shape: 'ring', tone: 0 },
+  { left: '72%', top: '80%', size: 14, delay: '2.8s', dur: '13.5s', shape: 'diamond', tone: 1 },
+  { left: '83%', top: '88%', size: 13, delay: '0.4s', dur: '11.5s', shape: 'circle', tone: 2 },
+  { left: '92%', top: '74%', size: 15, delay: '1.9s', dur: '14.5s', shape: 'ring', tone: 0 },
+  { left: '18%', top: '46%', size: 11, delay: '0.9s', dur: '9.5s', shape: 'diamond', tone: 2 },
+  { left: '47%', top: '42%', size: 13, delay: '2.3s', dur: '11.5s', shape: 'circle', tone: 1 },
+  { left: '77%', top: '48%', size: 12, delay: '3.1s', dur: '12.5s', shape: 'diamond', tone: 0 },
+  { left: '88%', top: '34%', size: 14, delay: '1.5s', dur: '13s', shape: 'ring', tone: 2 },
 ];
 
 const CLOUDS = [
-  { top: '9%', width: 170, delay: '0s', dur: '34s', opacity: 0.55 },
-  { top: '22%', width: 230, delay: '-14s', dur: '44s', opacity: 0.42 },
-  { top: '38%', width: 150, delay: '-26s', dur: '38s', opacity: 0.35 },
-  { top: '60%', width: 200, delay: '-8s', dur: '48s', opacity: 0.28 },
+  { top: '6%', width: 210, delay: '0s', dur: '28s', opacity: 0.8 },
+  { top: '19%', width: 280, delay: '-11s', dur: '36s', opacity: 0.65 },
+  { top: '36%', width: 185, delay: '-22s', dur: '31s', opacity: 0.58 },
+  { top: '56%', width: 240, delay: '-6s', dur: '40s', opacity: 0.48 },
 ];
 
 /**
- * Lightweight, GPU-composited ambient animated backdrop for Login, Map, and Global Shell.
+ * Vivid, GPU-composited ambient animated backdrop for Login, Map, and Global Shell.
  * Automatically pauses when the user prefers reduced motion.
  */
 export const AnimatedBackdrop = memo(function AnimatedBackdrop({
@@ -41,27 +43,26 @@ export const AnimatedBackdrop = memo(function AnimatedBackdrop({
   const isClassic = accent === 'classic';
 
   const orbA = isClassic
-    ? 'bg-sky-300/20'
+    ? 'bg-blue-400/30'
     : isProfessor
-      ? 'bg-violet-400/35'
-      : 'bg-sky-400/30';
+      ? 'bg-violet-500/45'
+      : 'bg-sky-400/50';
   const orbB = isClassic
-    ? 'bg-indigo-300/15'
+    ? 'bg-indigo-400/25'
     : isProfessor
-      ? 'bg-indigo-400/30'
-      : 'bg-emerald-300/30';
+      ? 'bg-indigo-500/45'
+      : 'bg-cyan-400/45';
   const orbC = isClassic
-    ? 'bg-blue-200/20'
+    ? 'bg-sky-300/30'
     : isProfessor
-      ? 'bg-fuchsia-300/25'
-      : 'bg-amber-300/30';
-  const moteColor = isClassic
-    ? 'bg-[#0056D2]/20'
+      ? 'bg-fuchsia-400/40'
+      : 'bg-amber-400/45';
+
+  const tones = isClassic
+    ? ['bg-[#0056D2]/30 border-[#0056D2]/40', 'bg-sky-500/30 border-sky-500/40', 'bg-indigo-500/25 border-indigo-500/35']
     : isProfessor
-      ? 'bg-violet-300/75'
-      : variant === 'map'
-        ? 'bg-amber-300/80'
-        : 'bg-white/75';
+      ? ['bg-violet-500/55 border-violet-400/70', 'bg-indigo-500/55 border-indigo-400/70', 'bg-amber-400/65 border-amber-300/80']
+      : ['bg-sky-500/55 border-sky-400/70', 'bg-amber-400/65 border-amber-300/80', 'bg-indigo-500/50 border-indigo-400/70'];
 
   const positionClass =
     variant === 'global'
@@ -70,27 +71,30 @@ export const AnimatedBackdrop = memo(function AnimatedBackdrop({
 
   return (
     <div aria-hidden="true" className={positionClass}>
-      {/* Drifting Aurora / Luminous Orbs */}
+      {/* Animated Diagonal Light Sheen */}
+      <div className="ef-sheen-sweep absolute -inset-x-1/2 inset-y-0 opacity-35" />
+
+      {/* Vivid Drifting Aurora Orbs */}
       <div
-        className={`ef-orb-drift-a absolute -left-24 -top-20 h-80 w-80 rounded-full blur-3xl ${orbA}`}
+        className={`ef-orb-drift-a absolute -left-24 -top-20 h-96 w-96 rounded-full blur-3xl ${orbA}`}
       />
       <div
-        className={`ef-orb-drift-b absolute -right-24 top-1/4 h-96 w-96 rounded-full blur-3xl ${orbB}`}
+        className={`ef-orb-drift-b absolute -right-24 top-1/5 h-[28rem] w-[28rem] rounded-full blur-3xl ${orbB}`}
       />
       <div
-        className={`ef-orb-drift-c absolute bottom-0 left-1/3 h-72 w-72 rounded-full blur-3xl ${orbC}`}
+        className={`ef-orb-drift-c absolute -bottom-16 left-1/3 h-80 w-80 rounded-full blur-3xl ${orbC}`}
       />
 
-      {/* Drifting Soft Clouds (Login + Game Global + Map) */}
+      {/* Crisp Drifting Clouds (Login + Game Global + Map) */}
       {!isClassic &&
         CLOUDS.map((c, i) => (
           <div
             key={i}
-            className="ef-cloud-drift absolute -left-64"
+            className="ef-cloud-drift absolute -left-72 drop-shadow-[0_6px_14px_rgba(14,165,233,0.18)]"
             style={{
               top: c.top,
               width: `${c.width}px`,
-              opacity: variant === 'login' ? c.opacity : c.opacity * 0.55,
+              opacity: variant === 'login' ? c.opacity : c.opacity * 0.65,
               animationDuration: c.dur,
               animationDelay: c.delay,
             }}
@@ -103,31 +107,40 @@ export const AnimatedBackdrop = memo(function AnimatedBackdrop({
           </div>
         ))}
 
-      {/* Rising Floating Sparkles / Runes */}
-      {PARTICLES.map((p, idx) => (
-        <span
-          key={idx}
-          className={`ef-mote-rise absolute rounded-full ${moteColor}`}
-          style={{
-            left: p.left,
-            top: p.top,
-            width: `${p.size}px`,
-            height: `${p.size}px`,
-            animationDelay: p.delay,
-            animationDuration: p.dur,
-            boxShadow: isClassic ? undefined : '0 0 10px rgba(255,255,255,0.65)',
-          }}
-        />
-      ))}
+      {/* Clearly Visible Rising Floating Particles / Diamonds / Rings */}
+      {PARTICLES.map((p, idx) => {
+        const tone = tones[p.tone % tones.length];
+        const shapeClass =
+          p.shape === 'diamond'
+            ? `rotate-45 rounded-[3px] ${tone}`
+            : p.shape === 'ring'
+              ? `rounded-full border-2 bg-transparent ${tone}`
+              : `rounded-full ${tone}`;
+        return (
+          <span
+            key={idx}
+            className={`ef-mote-rise absolute ${shapeClass}`}
+            style={{
+              left: p.left,
+              top: p.top,
+              width: `${p.size}px`,
+              height: `${p.size}px`,
+              animationDelay: p.delay,
+              animationDuration: p.dur,
+              boxShadow: isClassic ? undefined : '0 0 14px rgba(56,189,248,0.45)',
+            }}
+          />
+        );
+      })}
 
-      {/* Subtle Animated Diagonal Shimmer Grid for Map / Classic */}
+      {/* Animated Flowing Dot Grid */}
       {(variant === 'map' || isClassic) && (
         <div
-          className="ef-grid-shimmer absolute inset-0 opacity-[0.06]"
+          className="ef-grid-drift absolute inset-0 opacity-[0.14]"
           style={{
             backgroundImage:
-              'radial-gradient(circle, currentColor 1px, transparent 1px)',
-            backgroundSize: '28px 28px',
+              'radial-gradient(circle, #0284C7 1.5px, transparent 1.5px)',
+            backgroundSize: '30px 30px',
           }}
         />
       )}

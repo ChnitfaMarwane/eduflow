@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { AnimatedBackdrop } from '../ui/AnimatedBackdrop';
 import { GameButton } from '../ui/GameButton';
 import { GameCard } from '../ui/GameCard';
+import { BossCharacter } from './BossCharacter';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import type {
   AdventureChapterNode,
@@ -40,19 +41,19 @@ interface AdventureCourseMapProps {
 
 const ZONE_THEMES = [
   {
-    header: 'from-emerald-500 via-teal-500 to-cyan-600',
-    zoneBg: 'from-emerald-50/90 via-teal-50/60 to-sky-50/80',
-    border: 'border-emerald-300',
-    trail: '#10B981',
-    nodeBg: 'from-emerald-400 to-teal-500',
-    badge: 'bg-emerald-100 text-emerald-900',
+    header: 'from-indigo-500 via-blue-600 to-sky-600',
+    zoneBg: 'from-indigo-50/90 via-sky-50/70 to-blue-50/80',
+    border: 'border-indigo-300',
+    trail: '#4F46E5',
+    nodeBg: 'from-indigo-500 to-blue-600',
+    badge: 'bg-indigo-100 text-indigo-900',
   },
   {
-    header: 'from-sky-500 via-blue-500 to-indigo-600',
-    zoneBg: 'from-sky-50/90 via-blue-50/60 to-indigo-50/80',
+    header: 'from-sky-500 via-cyan-600 to-blue-600',
+    zoneBg: 'from-sky-50/90 via-cyan-50/60 to-blue-50/80',
     border: 'border-sky-300',
     trail: '#0284C7',
-    nodeBg: 'from-sky-400 to-blue-600',
+    nodeBg: 'from-sky-500 to-blue-600',
     badge: 'bg-sky-100 text-sky-900',
   },
   {
@@ -60,7 +61,7 @@ const ZONE_THEMES = [
     zoneBg: 'from-violet-50/90 via-purple-50/60 to-fuchsia-50/70',
     border: 'border-violet-300',
     trail: '#7C3AED',
-    nodeBg: 'from-violet-400 to-purple-600',
+    nodeBg: 'from-violet-500 to-purple-600',
     badge: 'bg-violet-100 text-violet-900',
   },
   {
@@ -68,7 +69,7 @@ const ZONE_THEMES = [
     zoneBg: 'from-amber-50/90 via-orange-50/60 to-rose-50/70',
     border: 'border-amber-300',
     trail: '#D97706',
-    nodeBg: 'from-amber-400 to-orange-500',
+    nodeBg: 'from-amber-500 to-orange-600',
     badge: 'bg-amber-100 text-amber-900',
   },
   {
@@ -76,7 +77,7 @@ const ZONE_THEMES = [
     zoneBg: 'from-rose-50/90 via-red-50/60 to-amber-50/70',
     border: 'border-rose-300',
     trail: '#E11D48',
-    nodeBg: 'from-rose-400 to-red-600',
+    nodeBg: 'from-rose-500 to-red-600',
     badge: 'bg-rose-100 text-rose-900',
   },
 ];
@@ -217,7 +218,11 @@ export function AdventureCourseMap({
                         return (
                           <div
                             key={lesson.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#E2E8F0] bg-white px-4 py-3"
+                            className={`flex flex-wrap items-center justify-between gap-3 rounded-lg border px-4 py-3 ${
+                              done
+                                ? 'border-emerald-300 bg-emerald-50/80'
+                                : 'border-[#E2E8F0] bg-white'
+                            }`}
                           >
                             <div className="flex items-center gap-3">
                               {done ? (
@@ -465,17 +470,17 @@ export function AdventureCourseMap({
                             whileHover={{ scale: 1.03 }}
                             whileTap={{ scale: 0.97 }}
                             onClick={() => setSelectedLesson(lesson)}
-                            className={`group flex w-full max-w-md items-center gap-3.5 rounded-2xl border-2 border-b-4 bg-white/95 p-3.5 text-left shadow-md transition ${
+                            className={`group flex w-full max-w-md items-center gap-3.5 rounded-2xl border-2 border-b-4 p-3.5 text-left shadow-md transition ${
                               done
-                                ? 'border-emerald-400 hover:border-emerald-500'
-                                : 'border-sky-300 hover:border-amber-400'
+                                ? 'border-emerald-500 bg-emerald-50/95 hover:border-emerald-600'
+                                : 'border-slate-300 bg-white/95 hover:border-sky-400'
                             }`}
                           >
                             <div
                               className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border-b-4 font-display text-sm font-extrabold text-white shadow ${
                                 done
                                   ? 'border-emerald-700 bg-gradient-to-br from-emerald-400 to-emerald-600'
-                                  : `border-slate-800/30 bg-gradient-to-br ${theme.nodeBg}`
+                                  : 'border-slate-800 bg-gradient-to-br from-slate-600 to-indigo-700'
                               }`}
                             >
                               {done ? <CheckCircle2 className="h-6 w-6" /> : idx + 1}
@@ -530,8 +535,12 @@ export function AdventureCourseMap({
                           }`}
                         >
                           <div className="flex items-center gap-4">
-                            <div className="relative flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl border-2 border-amber-300 bg-white/10 text-3xl shadow-inner">
-                              <span aria-hidden="true">{boss.avatarEmoji}</span>
+                            <div className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-amber-300/80 bg-slate-950/60 p-1.5 shadow-inner">
+                              <BossCharacter
+                                themeKey={boss.themeKey}
+                                avatarEmoji={boss.avatarEmoji}
+                                isFinal={false}
+                              />
                               {boss.defeated ? (
                                 <CheckCircle2 className="absolute -bottom-2 -right-2 h-6 w-6 rounded-full bg-emerald-500 text-white" />
                               ) : (
@@ -599,9 +608,13 @@ export function AdventureCourseMap({
           >
             <div className="flex flex-wrap items-center justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-3xl border-2 border-amber-300 bg-amber-400/20 text-4xl shadow-lg">
+                <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-3xl border-2 border-amber-300 bg-slate-950/60 p-1.5 shadow-lg">
                   {adventureMap.finalBoss.unlocked ? (
-                    <span aria-hidden="true">{adventureMap.finalBoss.avatarEmoji}</span>
+                    <BossCharacter
+                      themeKey={adventureMap.finalBoss.themeKey}
+                      avatarEmoji={adventureMap.finalBoss.avatarEmoji}
+                      isFinal
+                    />
                   ) : (
                     <Lock className="h-9 w-9 text-slate-400" />
                   )}

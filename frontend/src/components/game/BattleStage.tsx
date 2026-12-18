@@ -3,6 +3,7 @@ import { CheckCircle2, FlaskConical, Volume2, VolumeX, XCircle } from 'lucide-re
 import { memo, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BossBattleStart } from '../../types/gamification';
+import { BossCharacter } from './BossCharacter';
 
 // ============================================================================
 // Public types
@@ -280,64 +281,6 @@ const HeroSprite = memo(function HeroSprite({ uid }: { uid: string }) {
       />
       <path d="M28 54 L28 76 M20 62 L36 62" stroke="#FCD34D" strokeWidth="2.2" strokeLinecap="round" />
       <circle cx="28" cy="62" r="2.6" fill="#FEF3C7" />
-    </svg>
-  );
-});
-
-const BossSprite = memo(function BossSprite({ uid, isFinal }: { uid: string; isFinal: boolean }) {
-  const eye = isFinal ? '#FDE047' : '#F43F5E';
-  const trim = isFinal ? '#F59E0B' : '#A855F7';
-  return (
-    <svg viewBox="0 0 110 120" className="h-full w-full overflow-visible" aria-hidden="true">
-      <defs>
-        <linearGradient id={`${uid}-cloak`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={isFinal ? '#3B0A1E' : '#2E1065'} />
-          <stop offset="100%" stopColor="#0B0716" />
-        </linearGradient>
-        <linearGradient id={`${uid}-horn`} x1="0" y1="1" x2="0" y2="0">
-          <stop offset="0%" stopColor={isFinal ? '#B45309' : '#1E293B'} />
-          <stop offset="100%" stopColor={isFinal ? '#FDE68A' : '#94A3B8'} />
-        </linearGradient>
-        <filter id={`${uid}-eyeGlow`} x="-100%" y="-100%" width="300%" height="300%">
-          <feGaussianBlur stdDeviation="1.8" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
-      <ellipse cx="55" cy="115" rx="34" ry="4.5" fill="rgba(0,0,0,0.45)" />
-      {/* Horns */}
-      <path d="M38 32 Q20 24 17 4 Q28 19 41 23 Z" fill={`url(#${uid}-horn)`} />
-      <path d="M72 32 Q90 24 93 4 Q82 19 69 23 Z" fill={`url(#${uid}-horn)`} />
-      {/* Cloak body */}
-      <path d="M20 113 Q24 62 55 48 Q86 62 90 113 Z" fill={`url(#${uid}-cloak)`} />
-      <path d="M20 113 Q24 62 55 48 Q86 62 90 113" fill="none" stroke={trim} strokeOpacity="0.55" strokeWidth="1.5" />
-      {/* Hood */}
-      <path d="M33 54 Q31 18 55 13 Q79 18 77 54 Q66 45 55 45 Q44 45 33 54 Z" fill="#120A24" />
-      <path d="M33 54 Q31 18 55 13 Q79 18 77 54" fill="none" stroke={trim} strokeOpacity="0.5" strokeWidth="1.2" />
-      {/* Glowing eyes */}
-      <motion.g
-        filter={`url(#${uid}-eyeGlow)`}
-        animate={{ opacity: [1, 1, 0.15, 1, 1] }}
-        transition={{ repeat: Infinity, duration: 3.6, times: [0, 0.46, 0.5, 0.54, 1] }}
-      >
-        <path d="M43 34 L51 36 L43 37.5 Z" fill={eye} />
-        <path d="M67 34 L59 36 L67 37.5 Z" fill={eye} />
-      </motion.g>
-      {/* Crown (final boss) */}
-      {isFinal && (
-        <g>
-          <path d="M39 15 L43 3 L49 10 L55 0 L61 10 L67 3 L71 15 Z" fill="#FBBF24" stroke="#B45309" strokeWidth="1" />
-          <circle cx="55" cy="9" r="2" fill="#F43F5E" />
-          <circle cx="45" cy="11" r="1.4" fill="#38BDF8" />
-          <circle cx="65" cy="11" r="1.4" fill="#38BDF8" />
-        </g>
-      )}
-      {/* Core sigil ring for the emoji */}
-      <circle cx="55" cy="80" r="18" fill="#0F172A" stroke={trim} strokeWidth="2" />
-      <circle cx="55" cy="80" r="21" fill="none" stroke={trim} strokeOpacity="0.35" strokeWidth="1" strokeDasharray="3 3" />
     </svg>
   );
 });
@@ -813,13 +756,11 @@ export function BattleStage({
                   className="absolute inset-[4%] rounded-full blur-md"
                   style={{ background: `radial-gradient(circle at 50% 60%, ${auraColor}, transparent 70%)` }}
                 />
-                <BossSprite uid={`${uid}b`} isFinal={isFinal} />
-                <span
-                  aria-hidden="true"
-                  className="absolute left-1/2 top-[66.5%] -ml-5 -mt-5 flex h-10 w-10 items-center justify-center text-2xl leading-none sm:text-[26px]"
-                >
-                  {battle.avatarEmoji}
-                </span>
+                <BossCharacter
+                  themeKey={battle.themeKey}
+                  avatarEmoji={battle.avatarEmoji}
+                  isFinal={isFinal}
+                />
                 {heroStrike && (
                   <motion.div
                     key={heroStrike.id}

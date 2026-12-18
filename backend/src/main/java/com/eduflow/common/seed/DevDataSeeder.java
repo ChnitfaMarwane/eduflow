@@ -306,12 +306,14 @@ public class DevDataSeeder implements ApplicationRunner {
         Course plsql = ensureCourse(
                 mainEst.getId(), sem2.getId(), "PLSQL101", 1, "PLSQL-101",
                 "PL/SQL",
-                "Master Oracle PL/SQL across 5 adventure chapters: anonymous blocks, cursors, packages, triggers, and high-speed bulk collections—each guarded by a Chapter Boss.",
-                "en", PublicationStatus.PUBLISHED, 60, "PLSQL2026",
+                "Maîtrisez Oracle PL/SQL à travers 5 chapitres : blocs anonymes, curseurs, packages, triggers et collections en masse.",
+                "fr", PublicationStatus.PUBLISHED, 60, "PLSQL2026",
                 GamificationConfig.fullGame(), plsqlRule, instructor.getId()
         );
-        // Ensure PL/SQL always has the exact title, semester, and compound prerequisite rule even on existing DBs
+        // Ensure PL/SQL always has French language, title, description, semester, and compound prerequisite rule even on existing DBs
         plsql.setTitle("PL/SQL");
+        plsql.setLanguage("fr");
+        plsql.setDescription("Maîtrisez Oracle PL/SQL à travers 5 chapitres : blocs anonymes, curseurs, packages, triggers et collections en masse.");
         plsql.setSemesterId(sem2.getId());
         plsql.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(plsqlRule));
         courseRepository.save(plsql);

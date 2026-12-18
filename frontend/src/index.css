@@ -90,39 +90,53 @@
 
 @keyframes efOrbDriftA {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(48px, 32px, 0) scale(1.12); }
+  50% { transform: translate3d(90px, 55px, 0) scale(1.18); }
 }
 
 @keyframes efOrbDriftB {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(-52px, 38px, 0) scale(1.08); }
+  50% { transform: translate3d(-95px, 65px, 0) scale(1.14); }
 }
 
 @keyframes efOrbDriftC {
   0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
-  50% { transform: translate3d(36px, -36px, 0) scale(1.1); }
+  50% { transform: translate3d(70px, -60px, 0) scale(1.16); }
 }
 
 @keyframes efCloudDrift {
   0% { transform: translate3d(0, 0, 0); }
-  100% { transform: translate3d(calc(100vw + 340px), 0, 0); }
+  100% { transform: translate3d(calc(100vw + 380px), 0, 0); }
 }
 
 @keyframes efMoteRise {
   0% {
-    transform: translate3d(0, 0, 0) scale(0.7);
+    transform: translate3d(0, 0, 0) scale(0.75);
     opacity: 0;
   }
-  20% {
-    opacity: 0.85;
+  15% {
+    opacity: 0.95;
   }
   80% {
-    opacity: 0.65;
+    opacity: 0.8;
   }
   100% {
-    transform: translate3d(18px, -160px, 0) scale(1.15);
+    transform: translate3d(32px, -240px, 0) scale(1.2);
     opacity: 0;
   }
+}
+
+@keyframes efSheenSweep {
+  0%, 100% {
+    transform: translate3d(-18%, 0, 0) skewX(-18deg);
+  }
+  50% {
+    transform: translate3d(18%, 0, 0) skewX(-18deg);
+  }
+}
+
+@keyframes efGridDrift {
+  0% { background-position: 0 0; }
+  100% { background-position: 60px 60px; }
 }
 
 @keyframes efDashFlow {
@@ -133,16 +147,21 @@
 
 @keyframes efHillSway {
   0%, 100% { transform: translate3d(0, 0, 0); }
-  50% { transform: translate3d(-14px, 4px, 0); }
+  50% { transform: translate3d(-22px, 6px, 0); }
 }
 
-.ef-orb-drift-a { animation: efOrbDriftA 16s ease-in-out infinite; }
-.ef-orb-drift-b { animation: efOrbDriftB 20s ease-in-out infinite; }
-.ef-orb-drift-c { animation: efOrbDriftC 18s ease-in-out infinite; }
-.ef-cloud-drift { animation: efCloudDrift 38s linear infinite; will-change: transform; }
-.ef-mote-rise { animation: efMoteRise 13s ease-in-out infinite; will-change: transform, opacity; }
-.ef-dash-flow { animation: efDashFlow 2.2s linear infinite; }
-.ef-hill-sway { animation: efHillSway 9s ease-in-out infinite; }
+.ef-orb-drift-a { animation: efOrbDriftA 12s ease-in-out infinite; }
+.ef-orb-drift-b { animation: efOrbDriftB 15s ease-in-out infinite; }
+.ef-orb-drift-c { animation: efOrbDriftC 13s ease-in-out infinite; }
+.ef-cloud-drift { animation: efCloudDrift 32s linear infinite; will-change: transform; }
+.ef-mote-rise { animation: efMoteRise 11s ease-in-out infinite; will-change: transform, opacity; }
+.ef-sheen-sweep {
+  background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.55) 50%, transparent 100%);
+  animation: efSheenSweep 14s ease-in-out infinite;
+}
+.ef-grid-drift { animation: efGridDrift 18s linear infinite; }
+.ef-dash-flow { animation: efDashFlow 1.6s linear infinite; }
+.ef-hill-sway { animation: efHillSway 7s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
@@ -151,6 +170,8 @@
   .ef-orb-drift-c,
   .ef-cloud-drift,
   .ef-mote-rise,
+  .ef-sheen-sweep,
+  .ef-grid-drift,
   .ef-dash-flow,
   .ef-hill-sway {
     animation: none !important;

@@ -1,6 +1,7 @@
-import { ChevronDown, ChevronRight, Plus, Save, Skull, Trash2 } from 'lucide-react';
+import { Check, ChevronDown, ChevronRight, Plus, Save, Skull, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { BOSS_ROSTER, BossCharacter, resolveBossCharacterKey, type BossPreset } from '../../components/game/BossCharacter';
 import { GameButton } from '../../components/ui/GameButton';
 import { GameCard } from '../../components/ui/GameCard';
 import { ApiError } from '../../services/apiClient';
@@ -86,43 +87,77 @@ function BossEditor({
   fallbackTitle: string;
   onSave: (payload: BossUpsertPayload) => Promise<void>;
 }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const isFr = i18n.language === 'fr';
   const [boss, setBoss] = useState<BossUpsertPayload>(() => (initial ? { ...defaultBoss(fallbackTitle), ...initial } : defaultBoss(fallbackTitle)));
   const [saving, setSaving] = useState(false);
   const set = <K extends keyof BossUpsertPayload>(k: K, v: BossUpsertPayload[K]) => setBoss((b) => ({ ...b, [k]: v }));
-  const num = (k: 'maxHp' | 'passThresholdPct' | 'xpReward' | 'coinsReward', label: string) => (
-    <div>
-      <label className={LABEL}>{label}</label>
-      <input type="number" min={0} value={boss[k]} onChange={(e) => set(k, Number(e.target.value))} className="skin-input" />
-    </div>
-  );
+
+  const activeKey = resolveBossCharacterKey(boss.themeKey, boss.avatarEmoji, false);
+
+  const handleAssignPreset = (preset: BossPreset) => {
+    setBoss((prev) => ({
+      ...prev,
+      themeKey: preset.themeKey,
+      avatarEmoji: preset.avatarEmoji,
+      title: prev.title === fallbackTitle || BOSS_ROSTER.some((p) => p.nameEn === prev.title || p.nameFr === prev.title)
+        ? (isFr ? preset.nameFr : preset.nameEn)
+        : prev.title,
+      maxHp: preset.maxHp,
+      xpReward: preset.xpReward,
+      coinsReward: preset.coinsReward,
+    }));
+  };
+
   return (
     <div className="space-y-3 rounded-xl border border-violet-200 bg-violet-50/40 p-3">
-      <div className="flex items-center gap-1.5 text-xs font-bold text-violet-800">
-        <Skull className="h-4 w-4" /> {t('studio.boss', 'Boss')}
+      <div className="flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 text-xs font-bold text-violet-800">
+          <Skull className="h-4 w-4" /> {t('studio.assignBoss', 'Assign Chapter Boss')}
+        </div>
+        <span className="font-mono text-[11px] font-bold text-violet-600">
+          {boss.maxHp} HP · +{boss.xpReward} XP
+        </span>
       </div>
-      <div className="grid gap-2 sm:grid-cols-[70px_1fr_1fr]">
-        <div>
-          <label className={LABEL}>{t('studio.emoji', 'Emoji')}</label>
-          <input value={boss.avatarEmoji ?? ''} onChange={(e) => set('avatarEmoji', e.target.value)} className="skin-input text-center text-lg" maxLength={4} />
-        </div>
-        <div>
-          <label className={LABEL}>{t('studio.bossTitle', 'Boss name')}</label>
-          <input value={boss.title} onChange={(e) => set('title', e.target.value)} className="skin-input" />
-        </div>
-        <div>
-          <label className={LABEL}>{t('studio.bossSubtitle', 'Tagline')}</label>
-          <input value={boss.subtitle ?? ''} onChange={(e) => set('subtitle', e.target.value)} className="skin-input" />
-        </div>
-      </div>
+
+      {/* Visual Boss Roster Picker — assign a ready-made boss in 1 click */}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {num('maxHp', t('studio.maxHp', 'HP'))}
-        {num('passThresholdPct', t('studio.passPct', 'Pass %'))}
-        {num('xpReward', t('studio.xpReward', 'XP reward'))}
-        {num('coinsReward', t('studio.coinsReward', 'Coins'))}
+        {BOSS_ROSTER.map((preset) => {
+          const selected = activeKey === preset.key;
+          return (
+            <button
+              key={preset.key}
+              type="button"
+              onClick={() => handleAssignPreset(preset)}
+              className={`relative flex flex-col items-center gap-1 rounded-2xl border-2 p-2 text-center transition ${
+                selected
+                  ? 'border-violet-600 bg-violet-100/90 shadow-md ring-2 ring-violet-300'
+                  : 'border-slate-200 bg-white hover:border-violet-300'
+              }`}
+            >
+              {selected && (
+                <span className="absolute right-1.5 top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-violet-600 text-white">
+                  <Check className="h-2.5 w-2.5" />
+                </span>
+              )}
+              <div className={`flex h-14 w-14 items-center justify-center rounded-xl bg-gradient-to-br p-1 ${preset.bgGradient}`}>
+                <BossCharacter themeKey={preset.themeKey} avatarEmoji={preset.avatarEmoji} />
+              </div>
+              <span className="line-clamp-1 text-[11px] font-bold text-slate-800">
+                {isFr ? preset.nameFr : preset.nameEn}
+              </span>
+            </button>
+          );
+        })}
       </div>
+
+      <div>
+        <label className={LABEL}>{t('studio.bossTitle', 'Boss name')}</label>
+        <input value={boss.title} onChange={(e) => set('title', e.target.value)} className="skin-input" />
+      </div>
+
       <QuestionList label={t('studio.questions', 'Questions')} items={boss.questions} onChange={(q) => set('questions', q)} />
-      <QuestionList label={t('studio.ambush', 'Ambush questions')} items={boss.ambushQuestions} onChange={(q) => set('ambushQuestions', q)} />
+
       <GameButton
         type="button"
         variant="guild"

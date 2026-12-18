@@ -194,274 +194,271 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
         if (plsql == null) {
             return;
         }
-        if (!moduleRepository.findAllByCourseIdOrderByOrderIndexAsc(plsql.getId()).isEmpty()) {
-            return;
-        }
 
-        log.info("Seeding 'PL/SQL' 5-chapter adventure path (25 lessons, 5 Chapter Bosses, 1 Final Boss)...");
+        log.info("Synchronisation du cours 'PL/SQL' en français (5 chapitres, 25 leçons, 5 Boss de Chapitre, 1 Boss Final)...");
 
-        // === CHAPTER 1: PL/SQL Block Architecture & Variables ===
-        CourseModule ch1 = createModule(estId, plsql.getId(), "PLSQL-CH1",
-                "Chapter 1: Block Architecture & Variables",
-                "Anonymous blocks, DECLARE/BEGIN/EXCEPTION/END structure, %TYPE, and %ROWTYPE anchors.", 1);
-        createLesson(estId, ch1.getId(), "PLSQL-1-1", "Anatomy of an Anonymous Block",
-                "## Anonymous Block Structure\nEvery PL/SQL block has an optional `DECLARE` section, a mandatory `BEGIN ... END;` executable block, and an optional `EXCEPTION` section.",
+        // === CHAPITRE 1 : Architecture des Blocs PL/SQL & Variables ===
+        CourseModule ch1 = upsertModule(estId, plsql.getId(), "PLSQL-CH1",
+                "Chapitre 1 : Architecture des Blocs & Variables",
+                "Blocs anonymes, structure DECLARE/BEGIN/EXCEPTION/END, ancres %TYPE et %ROWTYPE.", 1);
+        upsertLesson(estId, ch1.getId(), "PLSQL-1-1", "Anatomie d'un Bloc Anonyme",
+                "## Structure d'un Bloc Anonyme\nTout bloc PL/SQL comprend une section `DECLARE` optionnelle, un bloc exécutable `BEGIN ... END;` obligatoire et une section `EXCEPTION` optionnelle.",
                 LessonType.ARTICLE, 10, List.of(
-                        "BEGIN and END are the only mandatory keywords in a PL/SQL block.",
-                        "DECLARE introduces local variables, constants, and cursors.",
-                        "Every PL/SQL statement terminates with a semicolon (;)."
+                        "BEGIN et END sont les seuls mots-clés obligatoires d'un bloc PL/SQL.",
+                        "DECLARE introduit les variables locales, constantes et curseurs.",
+                        "Chaque instruction PL/SQL se termine par un point-virgule (;)."
                 ), 1);
-        createLesson(estId, ch1.getId(), "PLSQL-1-2", "Scalar Data Types & Constants",
-                "## Scalar Types\nUse `NUMBER`, `VARCHAR2`, `DATE`, `BOOLEAN`, and `PLS_INTEGER` for fast arithmetic. Mark immutable values with `CONSTANT`.",
+        upsertLesson(estId, ch1.getId(), "PLSQL-1-2", "Types Scalaires & Constantes",
+                "## Types Scalaires\nUtilisez `NUMBER`, `VARCHAR2`, `DATE`, `BOOLEAN` et `PLS_INTEGER` pour des calculs rapides. Déclarez les valeurs immuables avec `CONSTANT`.",
                 LessonType.VIDEO, 12, List.of(
-                        "PLS_INTEGER uses machine arithmetic and outperforms NUMBER in loops.",
-                        "CONSTANT variables must be initialized at declaration time.",
-                        "BOOLEAN exists in PL/SQL (TRUE, FALSE, NULL) even in older SQL dialects."
+                        "PLS_INTEGER exploite l'arithmétique matérielle et surpasse NUMBER dans les boucles.",
+                        "Les variables CONSTANT doivent être initialisées dès leur déclaration.",
+                        "BOOLEAN existe en PL/SQL (TRUE, FALSE, NULL)."
                 ), 2);
-        createLesson(estId, ch1.getId(), "PLSQL-1-3", "Anchored Types with %TYPE and %ROWTYPE",
-                "## Schema-Resilient Declarations\nAnchor variables to table columns via `employees.salary%TYPE` and full rows via `employees%ROWTYPE` so schema migrations never break your code.",
+        upsertLesson(estId, ch1.getId(), "PLSQL-1-3", "Types Ancrés avec %TYPE et %ROWTYPE",
+                "## Déclarations Résilientes au Schéma\nAncrez vos variables aux colonnes via `employees.salary%TYPE` et aux lignes complètes via `employees%ROWTYPE` pour résister aux évolutions de schéma.",
                 LessonType.ARTICLE, 12, List.of(
-                        "%TYPE inherits a column's exact data type and precision automatically.",
-                        "%ROWTYPE declares a record matching every column of a table or cursor.",
-                        "Anchored declarations prevent silent truncation bugs after ALTER TABLE."
+                        "%TYPE hérite automatiquement du type exact et de la précision d'une colonne.",
+                        "%ROWTYPE déclare un enregistrement correspondant à toutes les colonnes d'une table ou d'un curseur.",
+                        "Les déclarations ancrées évitent les bugs de troncature après un ALTER TABLE."
                 ), 3);
-        createLesson(estId, ch1.getId(), "PLSQL-1-4", "SELECT INTO & Bind Variables",
-                "## Fetching Single Rows\n`SELECT col INTO v_var FROM tbl WHERE ...` must return exactly one row; otherwise Oracle raises `NO_DATA_FOUND` or `TOO_MANY_ROWS`.",
+        upsertLesson(estId, ch1.getId(), "PLSQL-1-4", "SELECT INTO & Variables Liées",
+                "## Extraction d'une Ligne Unique\n`SELECT col INTO v_var FROM tbl WHERE ...` doit retourner exactement une ligne ; sinon Oracle lève `NO_DATA_FOUND` ou `TOO_MANY_ROWS`.",
                 LessonType.PRACTICE, 15, List.of(
-                        "SELECT INTO expects exactly 1 row from the query.",
-                        "Zero rows raise NO_DATA_FOUND; multiple rows raise TOO_MANY_ROWS.",
-                        "Bind variables avoid hard SQL reparsing and prevent SQL injection."
+                        "SELECT INTO attend exactement 1 ligne de la requête.",
+                        "Zéro ligne lève NO_DATA_FOUND ; plusieurs lignes lèvent TOO_MANY_ROWS.",
+                        "Les variables liées évitent le re-parsing SQL et protègent contre l'injection SQL."
                 ), 4);
-        createLesson(estId, ch1.getId(), "PLSQL-1-5", "Nested Blocks, Scope & Labels",
-                "## Lexical Scope\nInner blocks can read outer variables. Prefix block labels (`<<outer>>`) to disambiguate shadowed variable names.",
+        upsertLesson(estId, ch1.getId(), "PLSQL-1-5", "Blocs Imbriqués, Portée & Labels",
+                "## Portée Lexicale\nLes blocs internes peuvent lire les variables externes. Utilisez des labels (`<<externe>>`) pour lever toute ambiguïté sur une variable masquée.",
                 LessonType.QUIZ, 10, List.of(
-                        "Inner blocks inherit visibility of outer block variables.",
-                        "Outer blocks cannot reference variables declared inside an inner block.",
-                        "Block labels like <<outer>>.v_total resolve shadowed identifiers cleanly."
+                        "Un bloc interne hérite de la visibilité des variables du bloc externe.",
+                        "Un bloc externe ne peut pas accéder aux variables déclarées dans un bloc interne.",
+                        "Un label comme <<externe>>.v_total résout proprement les identifiants masqués."
                 ), 5);
 
-        saveBoss(estId, plsql.getId(), ch1.getId(), BossType.CHAPTER_BOSS,
-                "The Block Sentinel", "Guardian of DECLARE & %TYPE", "emerald", "🛡️",
+        upsertBoss(estId, plsql.getId(), ch1.getId(), BossType.CHAPTER_BOSS,
+                "Sentinelle des Blocs", "Gardien de DECLARE & %TYPE", "sentinel", "🛡️",
                 120, 70, 150, 75, 50,
                 BossQuestionBank.plsqlCh1(),
                 List.of(
-                        q("p1-amb1", "CRITICAL AMBUSH: If an inner block declares `v_x` shadowing an outer `v_x`, how can the inner block read the outer `v_x`?",
-                                List.of(o("a", "Qualify it with the outer block label, e.g. <<outer>> and outer.v_x"), o("b", "Use SUPER.v_x"), o("c", "Use GLOBAL.v_x"), o("d", "It is impossible in PL/SQL")),
-                                "a", "HARD", "Labeling the outer block (<<outer>>) lets inner blocks reference outer.v_x.")
+                        q("p1-amb1", "EMBUSCADE CRITIQUE : Si un bloc interne déclare `v_x` en masquant un `v_x` externe, comment lire le `v_x` externe ?",
+                                List.of(o("a", "Le qualifier avec le label du bloc externe, ex. <<externe>> puis externe.v_x"), o("b", "Utiliser SUPER.v_x"), o("c", "Utiliser GLOBAL.v_x"), o("d", "C'est impossible en PL/SQL")),
+                                "a", "HARD", "Nommer le bloc externe (<<externe>>) permet au bloc interne de référencer externe.v_x.")
                 ));
 
-        // === CHAPTER 2: Control Structures, Loops & Cursors ===
-        CourseModule ch2 = createModule(estId, plsql.getId(), "PLSQL-CH2",
-                "Chapter 2: Control Flow, Loops & Cursors",
-                "IF/CASE branching, FOR/WHILE loops, implicit SQL% attributes, and explicit cursors.", 2);
-        createLesson(estId, ch2.getId(), "PLSQL-2-1", "IF-ELSIF-ELSE & Searched CASE",
-                "## Conditional Logic\nRemember that `ELSIF` has no second E in PL/SQL! Use `CASE` expressions for clean multi-branch assignments.",
+        // === CHAPITRE 2 : Structures de Contrôle, Boucles & Curseurs ===
+        CourseModule ch2 = upsertModule(estId, plsql.getId(), "PLSQL-CH2",
+                "Chapitre 2 : Contrôle de Flux, Boucles & Curseurs",
+                "Branchements IF/CASE, boucles FOR/WHILE, attributs SQL% implicites et curseurs explicites.", 2);
+        upsertLesson(estId, ch2.getId(), "PLSQL-2-1", "IF-ELSIF-ELSE & CASE",
+                "## Logique Conditionnelle\nEn PL/SQL, on écrit `ELSIF` sans second E ! Utilisez `CASE` pour des branchements multiples lisibles.",
                 LessonType.ARTICLE, 10, List.of(
-                        "PL/SQL spells the branch keyword ELSIF (not ELSEIF).",
-                        "A CASE statement raises CASE_NOT_FOUND if no branch matches and ELSE is omitted.",
-                        "NULL comparisons evaluate to UNKNOWN; always use IS NULL / IS NOT NULL."
+                        "PL/SQL s'écrit ELSIF (et non ELSEIF).",
+                        "Une instruction CASE sans correspondance ni ELSE lève CASE_NOT_FOUND.",
+                        "Les comparaisons avec NULL renvoient UNKNOWN ; utilisez IS NULL / IS NOT NULL."
                 ), 1);
-        createLesson(estId, ch2.getId(), "PLSQL-2-2", "Basic, WHILE & Numeric FOR Loops",
-                "## Iteration Patterns\nUse `EXIT WHEN` inside basic loops, or `FOR i IN REVERSE 1..10 LOOP` for bounded iteration with an automatically declared loop index.",
+        upsertLesson(estId, ch2.getId(), "PLSQL-2-2", "Boucles Simples, WHILE & FOR Numérique",
+                "## Modèles d'Itération\nUtilisez `EXIT WHEN` dans une boucle simple, ou `FOR i IN REVERSE 1..10 LOOP` pour une itération bornée avec compteur implicite.",
                 LessonType.VIDEO, 14, List.of(
-                        "Numeric FOR loop indices are implicitly declared and read-only.",
-                        "REVERSE iterates from the upper bound down to the lower bound (still written 1..10).",
-                        "CONTINUE WHEN skips to the next iteration without exiting the loop."
+                        "L'indice d'une boucle FOR numérique est implicitement déclaré en lecture seule.",
+                        "REVERSE parcourt de la borne supérieure vers la borne inférieure (écrit 1..10).",
+                        "CONTINUE WHEN passe à l'itération suivante sans quitter la boucle."
                 ), 2);
-        createLesson(estId, ch2.getId(), "PLSQL-2-3", "Implicit Cursors & SQL%ROWCOUNT",
-                "## Tracking DML Impact\nEvery DML statement opens an implicit cursor `SQL`. Inspect `SQL%ROWCOUNT`, `SQL%FOUND`, and `SQL%NOTFOUND` immediately after execution.",
+        upsertLesson(estId, ch2.getId(), "PLSQL-2-3", "Curseurs Implicites & SQL%ROWCOUNT",
+                "## Suivi de l'Impact LMD\nChaque ordre LMD ouvre un curseur implicite `SQL`. Consultez `SQL%ROWCOUNT`, `SQL%FOUND` et `SQL%NOTFOUND` juste après l'exécution.",
                 LessonType.ARTICLE, 12, List.of(
-                        "SQL%ROWCOUNT returns the number of rows affected by the most recent DML.",
-                        "SQL%ISOPEN is always FALSE for implicit cursors because Oracle auto-closes them.",
-                        "Check SQL%ROWCOUNT immediately before running another SQL statement."
+                        "SQL%ROWCOUNT retourne le nombre de lignes affectées par le dernier LMD.",
+                        "SQL%ISOPEN vaut toujours FALSE car Oracle referme le curseur implicite aussitôt.",
+                        "Consultez SQL%ROWCOUNT immédiatement avant toute autre requête SQL."
                 ), 3);
-        createLesson(estId, ch2.getId(), "PLSQL-2-4", "Explicit Cursors: OPEN, FETCH, CLOSE",
-                "## Multi-Row Queries\nExplicit cursors follow a 4-step lifecycle: `DECLARE`, `OPEN`, `FETCH ... INTO`, and `CLOSE` to release private SQL memory.",
+        upsertLesson(estId, ch2.getId(), "PLSQL-2-4", "Curseurs Explicites : OPEN, FETCH, CLOSE",
+                "## Requêtes Multi-Lignes\nUn curseur explicite suit 4 étapes : `DECLARE`, `OPEN`, `FETCH ... INTO` et `CLOSE` pour libérer la mémoire SQL privée.",
                 LessonType.PRACTICE, 15, List.of(
-                        "Explicit cursors process multi-row result sets one row or batch at a time.",
-                        "Exit the fetch loop right after FETCH using EXIT WHEN cur%NOTFOUND.",
-                        "Always CLOSE explicit cursors to avoid ORA-01000 maximum open cursors."
+                        "Les curseurs explicites traitent les résultats multi-lignes ligne par ligne ou par lots.",
+                        "Quittez la boucle juste après FETCH avec EXIT WHEN cur%NOTFOUND.",
+                        "Fermez toujours vos curseurs explicites pour éviter ORA-01000."
                 ), 4);
-        createLesson(estId, ch2.getId(), "PLSQL-2-5", "Cursor FOR Loops & Parameterized Cursors",
-                "## Concise & Safe Iteration\n`FOR rec IN cur_emp(10) LOOP` automatically opens, fetches, declares `rec`, and closes the cursor even if an exception occurs.",
+        upsertLesson(estId, ch2.getId(), "PLSQL-2-5", "Boucles FOR Curseur & Curseurs Paramétrés",
+                "## Itération Concise et Sûre\n`FOR rec IN cur_emp(10) LOOP` ouvre, lit, déclare `rec` et ferme automatiquement le curseur, même en cas d'exception.",
                 LessonType.QUIZ, 12, List.of(
-                        "Cursor FOR loops automatically OPEN, FETCH, and CLOSE the cursor.",
-                        "Parameterized cursors accept formal parameters (without length constraints).",
-                        "Cursor FOR loops eliminate cursor leak bugs on early exits."
+                        "La boucle FOR curseur gère automatiquement OPEN, FETCH et CLOSE.",
+                        "Les curseurs paramétrés acceptent des paramètres formels sans contrainte de taille.",
+                        "La boucle FOR curseur élimine les fuites de curseurs en cas de sortie anticipée."
                 ), 5);
 
-        saveBoss(estId, plsql.getId(), ch2.getId(), BossType.CHAPTER_BOSS,
-                "Cursor Hydragon", "Master of Loops & Result Sets", "sky", "🐉",
+        upsertBoss(estId, plsql.getId(), ch2.getId(), BossType.CHAPTER_BOSS,
+                "Hydragon des Curseurs", "Maître des Boucles & Résultats", "dragon", "🐉",
                 140, 70, 175, 85, 60,
                 BossQuestionBank.plsqlCh2(),
                 List.of(
-                        q("p2-amb1", "CRITICAL AMBUSH: Why is `SQL%ISOPEN` always `FALSE` when checked after an `UPDATE` statement?",
-                                List.of(o("a", "Oracle automatically closes the implicit SQL cursor immediately after execution"), o("b", "UPDATE does not use a cursor"), o("c", "SQL%ISOPEN only works in triggers"), o("d", "It requires AUTONOMOUS_TRANSACTION")),
-                                "a", "HARD", "Implicit cursors are closed by Oracle as soon as the SQL statement finishes.")
+                        q("p2-amb1", "EMBUSCADE CRITIQUE : Pourquoi `SQL%ISOPEN` vaut-il toujours `FALSE` après un `UPDATE` ?",
+                                List.of(o("a", "Oracle ferme automatiquement le curseur implicite dès la fin de l'instruction"), o("b", "UPDATE n'utilise pas de curseur"), o("c", "SQL%ISOPEN ne fonctionne que dans un trigger"), o("d", "Il faut AUTONOMOUS_TRANSACTION")),
+                                "a", "HARD", "Les curseurs implicites sont refermés par Oracle immédiatement après exécution.")
                 ));
 
-        // === CHAPTER 3: Procedures, Functions & Packages ===
-        CourseModule ch3 = createModule(estId, plsql.getId(), "PLSQL-CH3",
-                "Chapter 3: Procedures, Functions & Packages",
-                "Modular subprograms, IN/OUT/IN OUT parameter modes, package specs vs bodies, and state.", 3);
-        createLesson(estId, ch3.getId(), "PLSQL-3-1", "Stored Procedures & Parameter Modes",
-                "## Reusable Procedures\nProcedures perform actions using `IN` (read-only default), `OUT` (write-only return), and `IN OUT` parameters.",
+        // === CHAPITRE 3 : Procédures, Fonctions & Packages ===
+        CourseModule ch3 = upsertModule(estId, plsql.getId(), "PLSQL-CH3",
+                "Chapitre 3 : Procédures, Fonctions & Packages",
+                "Sous-programmes modulaires, modes IN/OUT/IN OUT, spécification vs corps et état de session.", 3);
+        upsertLesson(estId, ch3.getId(), "PLSQL-3-1", "Procédures Stockées & Modes de Paramètres",
+                "## Procédures Réutilisables\nLes procédures exécutent des actions via les modes `IN` (lecture seule par défaut), `OUT` (retour en écriture) et `IN OUT`.",
                 LessonType.ARTICLE, 12, List.of(
-                        "IN is the default parameter mode and behaves as a read-only constant inside the procedure.",
-                        "OUT parameters return values to the caller and must be passed as variables.",
-                        "Named notation (p_id => 42) makes calls readable and order-independent."
+                        "IN est le mode par défaut et se comporte comme une constante dans la procédure.",
+                        "Les paramètres OUT renvoient des valeurs et exigent une variable côté appelant.",
+                        "La notation nommée (p_id => 42) rend les appels lisibles et indépendants de l'ordre."
                 ), 1);
-        createLesson(estId, ch3.getId(), "PLSQL-3-2", "Stored Functions & SQL Purity",
-                "## Returning Values\nFunctions MUST include a `RETURN` clause and return a value on every execution path. Pure functions can be invoked directly inside `SELECT` queries.",
+        upsertLesson(estId, ch3.getId(), "PLSQL-3-2", "Fonctions Stockées & Pureté SQL",
+                "## Retourner des Valeurs\nUne fonction DOIT inclure une clause `RETURN` et renvoyer une valeur sur chaque chemin. Les fonctions pures sont appelables dans `SELECT`.",
                 LessonType.VIDEO, 12, List.of(
-                        "Functions must declare a RETURN data type in their header.",
-                        "Functions called from SQL SELECT statements cannot perform DML on the queried table.",
-                        "DETERMINISTIC hints allow Oracle to cache results for identical inputs."
+                        "Toute fonction déclare un type RETURN dans son en-tête.",
+                        "Une fonction appelée dans SELECT ne peut pas modifier la table interrogée.",
+                        "DETERMINISTIC permet à Oracle de mettre en cache le résultat pour des entrées identiques."
                 ), 2);
-        createLesson(estId, ch3.getId(), "PLSQL-3-3", "Package Specification vs Package Body",
-                "## Encapsulation in PL/SQL\nA package separates its public API (`CREATE PACKAGE`) from its private implementation (`CREATE PACKAGE BODY`), reducing dependency recompilation.",
+        upsertLesson(estId, ch3.getId(), "PLSQL-3-3", "Spécification vs Corps de Package",
+                "## Encapsulation en PL/SQL\nUn package sépare son interface publique (`CREATE PACKAGE`) de son implémentation privée (`CREATE PACKAGE BODY`), limitant les recompilations.",
                 LessonType.ARTICLE, 15, List.of(
-                        "The Package Specification defines the public interface (procedures, types, constants).",
-                        "The Package Body hides private helpers and implementation details.",
-                        "Editing only the Package Body avoids invalidating dependent callers."
+                        "La Spécification définit l'API publique (procédures, types, constantes).",
+                        "Le Corps (Body) encapsule les helpers privés et l'implémentation.",
+                        "Modifier uniquement le Body n'invalide pas les objets appelants."
                 ), 3);
-        createLesson(estId, ch3.getId(), "PLSQL-3-4", "Subprogram Overloading & Session State",
-                "## Overloading & Package Globals\nPackages allow multiple subprograms with the same name but different parameter signatures. Package-level variables persist for the duration of a database session.",
+        upsertLesson(estId, ch3.getId(), "PLSQL-3-4", "Surcharge & État de Session",
+                "## Surcharge et Variables Globales\nUn package peut surcharger plusieurs sous-programmes de même nom avec des signatures distinctes. Les variables globales persistent durant toute la session.",
                 LessonType.PRACTICE, 15, List.of(
-                        "Overloaded subprograms must differ in number, order, or data type family of parameters.",
-                        "Package variables retain their state across calls within the same user session.",
-                        "Use SERIALLY_REUSABLE pragma when session-persistent memory should be freed after each call."
+                        "Les sous-programmes surchargés doivent différer par nombre, ordre ou famille de types.",
+                        "Les variables de package conservent leur état entre les appels d'une même session.",
+                        "PRAGMA SERIALLY_REUSABLE libère la mémoire d'état après chaque appel serveur."
                 ), 4);
-        createLesson(estId, ch3.getId(), "PLSQL-3-5", "Invoker's Rights (AUTHID CURRENT_USER)",
-                "## Security Context\nBy default, stored units run with Definer's Rights (`AUTHID DEFINER`). Use `AUTHID CURRENT_USER` for shared utility packages operating on caller schemas.",
+        upsertLesson(estId, ch3.getId(), "PLSQL-3-5", "Droits de l'Appelant (AUTHID CURRENT_USER)",
+                "## Contexte de Sécurité\nPar défaut, une unité stockée s'exécute avec les droits du propriétaire (`AUTHID DEFINER`). Utilisez `AUTHID CURRENT_USER` pour les packages utilitaires partagés.",
                 LessonType.QUIZ, 12, List.of(
-                        "AUTHID DEFINER executes with the privileges of the package owner.",
-                        "AUTHID CURRENT_USER executes with the privileges and schema resolution of the caller.",
-                        "NOCOPY passes large OUT/IN OUT collections by reference for speed."
+                        "AUTHID DEFINER s'exécute avec les privilèges du propriétaire du package.",
+                        "AUTHID CURRENT_USER s'exécute avec les privilèges et le schéma de l'appelant.",
+                        "NOCOPY passe les grosses collections OUT/IN OUT par référence."
                 ), 5);
 
-        saveBoss(estId, plsql.getId(), ch3.getId(), BossType.CHAPTER_BOSS,
-                "Package Warden", "Keeper of Encapsulation & Signatures", "violet", "⚔️",
+        upsertBoss(estId, plsql.getId(), ch3.getId(), BossType.CHAPTER_BOSS,
+                "Gardien des Packages", "Maître de l'Encapsulation & Signatures", "warden", "⚔️",
                 150, 70, 200, 95, 70,
                 BossQuestionBank.plsqlCh3(),
                 List.of(
-                        q("p3-amb1", "CRITICAL AMBUSH: What risk must you watch out for when adding the `NOCOPY` compiler hint to an `IN OUT` parameter?",
-                                List.of(o("a", "If an unhandled exception occurs mid-procedure, partial mutations remain visible to the caller"), o("b", "The procedure cannot return values"), o("c", "It forces a full table scan"), o("d", "It disables transaction rollback")),
-                                "a", "HARD", "Because NOCOPY passes by reference, caller variables aren't restored automatically if the subprogram aborts.")
+                        q("p3-amb1", "EMBUSCADE CRITIQUE : Quel risque faut-il surveiller avec l'indication `NOCOPY` sur un paramètre `IN OUT` ?",
+                                List.of(o("a", "En cas d'exception non gérée, les modifications partielles restent visibles chez l'appelant"), o("b", "La procédure ne peut rien retourner"), o("c", "Elle force un scan complet de table"), o("d", "Elle désactive ROLLBACK")),
+                                "a", "HARD", "Avec NOCOPY (passage par référence), la variable de l'appelant n'est pas restaurée automatiquement en cas d'erreur.")
                 ));
 
-        // === CHAPTER 4: Exception Handling & Triggers ===
-        CourseModule ch4 = createModule(estId, plsql.getId(), "PLSQL-CH4",
-                "Chapter 4: Exceptions & Database Triggers",
-                "Predefined/user exceptions, RAISE_APPLICATION_ERROR, DML triggers, and mutating tables.", 4);
-        createLesson(estId, ch4.getId(), "PLSQL-4-1", "Predefined Exceptions & WHEN OTHERS",
-                "## Defensive Error Handling\nHandle specific exceptions (`NO_DATA_FOUND`, `DUP_VAL_ON_INDEX`) first. Always log `SQLCODE`, `SQLERRM`, and `DBMS_UTILITY.FORMAT_ERROR_BACKTRACE` in `WHEN OTHERS`.",
+        // === CHAPITRE 4 : Gestion des Exceptions & Triggers ===
+        CourseModule ch4 = upsertModule(estId, plsql.getId(), "PLSQL-CH4",
+                "Chapitre 4 : Exceptions & Triggers Base de Données",
+                "Exceptions prédéfinies/métier, RAISE_APPLICATION_ERROR, triggers LMD et tables mutantes.", 4);
+        upsertLesson(estId, ch4.getId(), "PLSQL-4-1", "Exceptions Prédéfinies & WHEN OTHERS",
+                "## Gestion Défensive des Erreurs\nTraitez d'abord les exceptions précises (`NO_DATA_FOUND`, `DUP_VAL_ON_INDEX`). Journalisez toujours `SQLCODE`, `SQLERRM` et `FORMAT_ERROR_BACKTRACE` dans `WHEN OTHERS`.",
                 LessonType.ARTICLE, 12, List.of(
-                        "WHEN OTHERS must always be the final handler in an EXCEPTION block.",
-                        "Swallowing WHEN OTHERS without logging or re-raising hides production bugs.",
-                        "FORMAT_ERROR_BACKTRACE pinpoints the exact line number where the error originated."
+                        "WHEN OTHERS doit toujours être le dernier gestionnaire du bloc EXCEPTION.",
+                        "Avaler WHEN OTHERS sans journaliser ni relancer masque les bugs critiques.",
+                        "FORMAT_ERROR_BACKTRACE donne la ligne exacte d'origine de l'erreur."
                 ), 1);
-        createLesson(estId, ch4.getId(), "PLSQL-4-2", "Custom Exceptions & PRAGMA EXCEPTION_INIT",
-                "## Domain Error Mapping\nBind unnamed Oracle error numbers (like `-2292` child record found) to readable names using `PRAGMA EXCEPTION_INIT(e_child_exists, -2292)`.",
+        upsertLesson(estId, ch4.getId(), "PLSQL-4-2", "Exceptions Personnalisées & PRAGMA EXCEPTION_INIT",
+                "## Mapping des Erreurs Métier\nAssociez un code erreur Oracle sans nom (comme `-2292`) à un nom lisible via `PRAGMA EXCEPTION_INIT(e_fils_existe, -2292)`.",
                 LessonType.VIDEO, 14, List.of(
-                        "PRAGMA EXCEPTION_INIT associates a custom exception name with an Oracle ORA- error code.",
-                        "RAISE_APPLICATION_ERROR accepts custom codes strictly between -20000 and -20999.",
-                        "User-defined exceptions propagate up the call stack until caught."
+                        "PRAGMA EXCEPTION_INIT lie un nom d'exception personnalisé à un code ORA-.",
+                        "RAISE_APPLICATION_ERROR accepte des codes strictement entre -20000 et -20999.",
+                        "Les exceptions se propagent dans la pile d'appels jusqu'à être capturées."
                 ), 2);
-        createLesson(estId, ch4.getId(), "PLSQL-4-3", "Row-Level vs Statement-Level Triggers",
-                "## Event-Driven Table Logic\nUse `BEFORE/AFTER INSERT OR UPDATE OR DELETE` triggers. Add `FOR EACH ROW` to access `:NEW` and `:OLD` column values.",
+        upsertLesson(estId, ch4.getId(), "PLSQL-4-3", "Triggers Niveau Ligne vs Instruction",
+                "## Logique Événementielle sur Table\nCréez des triggers `BEFORE/AFTER INSERT OR UPDATE OR DELETE`. Ajoutez `FOR EACH ROW` pour accéder à `:NEW` et `:OLD`.",
                 LessonType.ARTICLE, 15, List.of(
-                        "FOR EACH ROW triggers fire once per affected row and expose :OLD and :NEW.",
-                        "Statement-level triggers fire once per DML statement even if 0 rows match.",
-                        "Use BEFORE triggers to sanitize or populate :NEW audit columns."
+                        "FOR EACH ROW s'exécute une fois par ligne affectée et expose :OLD et :NEW.",
+                        "Un trigger niveau instruction s'exécute une fois par ordre LMD même pour 0 ligne.",
+                        "Utilisez BEFORE EACH ROW pour nettoyer ou renseigner les colonnes :NEW."
                 ), 3);
-        createLesson(estId, ch4.getId(), "PLSQL-4-4", "Mutating Table Errors & Compound Triggers",
-                "## Solving ORA-04091\nA row-level trigger cannot query the same table currently being modified (`ORA-04091`). Use a `COMPOUND TRIGGER` to collect keys per row and process them in `AFTER STATEMENT`.",
+        upsertLesson(estId, ch4.getId(), "PLSQL-4-4", "Tables Mutantes & Compound Triggers",
+                "## Résoudre ORA-04091\nUn trigger niveau ligne ne peut pas interroger sa propre table en cours de modification (`ORA-04091`). Un `COMPOUND TRIGGER` collecte les clés par ligne puis interroge en `AFTER STATEMENT`.",
                 LessonType.PRACTICE, 15, List.of(
-                        "ORA-04091 occurs when a row-level trigger queries or modifies its own mutating table.",
-                        "Compound triggers share state across BEFORE/AFTER EACH ROW and AFTER STATEMENT.",
-                        "Never issue COMMIT or ROLLBACK directly inside a normal DML trigger."
+                        "ORA-04091 survient quand un trigger ligne lit ou modifie sa propre table mutante.",
+                        "Un Compound Trigger partage son état entre EACH ROW et AFTER STATEMENT.",
+                        "N'exécutez jamais COMMIT ni ROLLBACK dans un trigger LMD standard."
                 ), 4);
-        createLesson(estId, ch4.getId(), "PLSQL-4-5", "Autonomous Transactions for Audit Logging",
-                "## Guaranteed Audit Trails\n`PRAGMA AUTONOMOUS_TRANSACTION` lets an error-logging procedure commit its audit row independently even when the parent transaction rolls back.",
+        upsertLesson(estId, ch4.getId(), "PLSQL-4-5", "Transactions Autonomes pour l'Audit",
+                "## Journaux d'Audit Garantis\n`PRAGMA AUTONOMOUS_TRANSACTION` permet à une procédure d'audit de valider sa ligne indépendamment même si la transaction parente fait ROLLBACK.",
                 LessonType.QUIZ, 12, List.of(
-                        "Autonomous transactions run in an independent transaction context.",
-                        "An autonomous procedure must explicitly COMMIT or ROLLBACK before returning.",
-                        "Ideal for immutable audit logs and error telemetry, never for normal business writes."
+                        "Une transaction autonome s'exécute dans un contexte transactionnel indépendant.",
+                        "Elle doit explicitement exécuter COMMIT ou ROLLBACK avant de se terminer.",
+                        "Idéale pour les journaux d'audit et d'erreurs, jamais pour la logique métier normale."
                 ), 5);
 
-        saveBoss(estId, plsql.getId(), ch4.getId(), BossType.CHAPTER_BOSS,
-                "Trigger Phantom", "Specter of ORA-04091 & Audit Traps", "amber", "👻",
+        upsertBoss(estId, plsql.getId(), ch4.getId(), BossType.CHAPTER_BOSS,
+                "Spectre des Triggers", "Fantôme d'ORA-04091 & Pièges d'Audit", "phantom", "👻",
                 160, 70, 225, 100, 80,
                 BossQuestionBank.plsqlCh4(),
                 List.of(
-                        q("p4-amb1", "CRITICAL AMBUSH: How does a `COMPOUND TRIGGER` cleanly resolve `ORA-04091`?",
-                                List.of(o("a", "Collects row keys in AFTER EACH ROW and queries the table safely in AFTER STATEMENT"), o("b", "Forces a COMMIT inside AFTER EACH ROW"), o("c", "Disables all constraints on the table"), o("d", "Converts the table to read-only")),
-                                "a", "HARD", "By deferring the table query to the AFTER STATEMENT timing point, the table is no longer mutating.")
+                        q("p4-amb1", "EMBUSCADE CRITIQUE : Comment un `COMPOUND TRIGGER` résout-il proprement `ORA-04091` ?",
+                                List.of(o("a", "Il collecte les clés dans AFTER EACH ROW puis interroge la table en sécurité dans AFTER STATEMENT"), o("b", "Il force un COMMIT dans AFTER EACH ROW"), o("c", "Il désactive toutes les contraintes"), o("d", "Il passe la table en lecture seule")),
+                                "a", "HARD", "En différant la requête à AFTER STATEMENT, la table n'est plus en mutation.")
                 ));
 
-        // === CHAPTER 5: Collections, Bulk Collect & Performance Tuning ===
-        CourseModule ch5 = createModule(estId, plsql.getId(), "PLSQL-CH5",
-                "Chapter 5: Collections, Bulk Collect & Tuning",
-                "Associative arrays, nested tables, BULK COLLECT + LIMIT, FORALL, and SAVE EXCEPTIONS.", 5);
-        createLesson(estId, ch5.getId(), "PLSQL-5-1", "Associative Arrays, Nested Tables & VARRAYs",
-                "## Choosing the Right Collection\nUse Associative Arrays (`INDEX BY PLS_INTEGER/VARCHAR2`) for in-memory lookup maps, Nested Tables for unbounded SQL/PLSQL sets, and VARRAYs for small fixed-bound arrays.",
+        // === CHAPITRE 5 : Collections, BULK COLLECT & Performance ===
+        CourseModule ch5 = upsertModule(estId, plsql.getId(), "PLSQL-CH5",
+                "Chapitre 5 : Collections, BULK COLLECT & Optimisation",
+                "Tableaux associatifs, Nested Tables, BULK COLLECT + LIMIT, FORALL et SAVE EXCEPTIONS.", 5);
+        upsertLesson(estId, ch5.getId(), "PLSQL-5-1", "Tableaux Associatifs, Nested Tables & VARRAYs",
+                "## Choisir la Bonne Collection\nUtilisez les tableaux associatifs (`INDEX BY`) pour les dictionnaires en mémoire, les Nested Tables pour les ensembles dynamiques et les VARRAYs pour les petits tableaux bornés.",
                 LessonType.ARTICLE, 14, List.of(
-                        "Associative arrays exist only in PL/SQL memory and can be indexed by strings or integers.",
-                        "Nested tables and VARRAYs can be stored in database table columns.",
-                        "Collection methods COUNT, FIRST, NEXT, and EXISTS safely navigate sparse collections."
+                        "Les tableaux associatifs vivent en mémoire PL/SQL et s'indexent par entier ou chaîne.",
+                        "Les Nested Tables et VARRAYs peuvent être stockés en colonne de table.",
+                        "COUNT, FIRST, NEXT et EXISTS parcourent sûrement les collections clairsemées."
                 ), 1);
-        createLesson(estId, ch5.getId(), "PLSQL-5-2", "Context Switching & BULK COLLECT",
-                "## Eliminating Row-by-Row Overhead\nEvery SQL call inside a PL/SQL loop triggers a context switch between the PL/SQL and SQL engines. `BULK COLLECT` fetches batches in a single switch.",
+        upsertLesson(estId, ch5.getId(), "PLSQL-5-2", "Changements de Contexte & BULK COLLECT",
+                "## Éliminer le Traitement Ligne à Ligne\nChaque appel SQL dans une boucle PL/SQL provoque un changement de contexte entre moteurs. `BULK COLLECT` charge des lots entiers en un seul appel.",
                 LessonType.VIDEO, 15, List.of(
-                        "Context switches between PL/SQL and SQL engines are a primary batch bottleneck.",
-                        "BULK COLLECT loads multiple rows into a collection in one engine round-trip.",
-                        "Always pair BULK COLLECT with LIMIT (e.g. 100-1000) to bound PGA memory."
+                        "Les changements de contexte PL/SQL <-> SQL sont le principal goulot des traitements par lots.",
+                        "BULK COLLECT charge plusieurs lignes en un seul aller-retour moteur.",
+                        "Associez toujours BULK COLLECT à LIMIT (ex. 100-1000) pour maîtriser la PGA."
                 ), 2);
-        createLesson(estId, ch5.getId(), "PLSQL-5-3", "FORALL Bulk DML & INDICES OF",
-                "## High-Speed Writes\n`FORALL i IN 1..l_ids.COUNT` binds an entire collection to one DML statement. Use `INDICES OF` when the collection is sparse after `DELETE`.",
+        upsertLesson(estId, ch5.getId(), "PLSQL-5-3", "FORALL en Masse & INDICES OF",
+                "## Écritures Haute Vitesse\n`FORALL i IN 1..l_ids.COUNT` lie toute une collection à un unique ordre LMD. Utilisez `INDICES OF` pour les collections clairsemées après `DELETE`.",
                 LessonType.PRACTICE, 15, List.of(
-                        "FORALL is a bulk binding statement, not a general loop (only one DML statement).",
-                        "INDICES OF safely iterates sparse collections without raising ORA-22160.",
-                        "SQL%BULK_ROWCOUNT(i) reports rows modified by the i-th FORALL element."
+                        "FORALL est une liaison en masse pour un unique ordre LMD, pas une boucle générale.",
+                        "INDICES OF parcourt les collections clairsemées sans erreur ORA-22160.",
+                        "SQL%BULK_ROWCOUNT(i) retourne les lignes modifiées par le i-ème élément."
                 ), 3);
-        createLesson(estId, ch5.getId(), "PLSQL-5-4", "FORALL SAVE EXCEPTIONS & SQL%BULK_EXCEPTIONS",
-                "## Resilient Bulk Batches\nAdd `SAVE EXCEPTIONS` to `FORALL` so one bad row doesn't abort 10,000 valid rows. Inspect `SQL%BULK_EXCEPTIONS` in the `-24381` handler.",
+        upsertLesson(estId, ch5.getId(), "PLSQL-5-4", "FORALL SAVE EXCEPTIONS & SQL%BULK_EXCEPTIONS",
+                "## Lots Résilients\nAjoutez `SAVE EXCEPTIONS` à `FORALL` pour qu'une ligne invalide n'annule pas 10 000 lignes valides. Inspectez `SQL%BULK_EXCEPTIONS` dans le handler `-24381`.",
                 LessonType.ARTICLE, 14, List.of(
-                        "SAVE EXCEPTIONS lets FORALL finish all valid elements and collects failures.",
-                        "Oracle raises ORA-24381 at the end if at least one bulk DML element failed.",
-                        "SQL%BULK_EXCEPTIONS(k).ERROR_INDEX identifies the exact failing collection entry."
+                        "SAVE EXCEPTIONS poursuit le lot et collecte chaque échec.",
+                        "Oracle lève ORA-24381 en fin de lot si au moins un élément a échoué.",
+                        "SQL%BULK_EXCEPTIONS(k).ERROR_INDEX identifie l'élément fautif."
                 ), 4);
-        createLesson(estId, ch5.getId(), "PLSQL-5-5", "Pipelined Table Functions & Result Cache",
-                "## Streaming & Caching\nPipelined functions (`PIPE ROW`) stream rows to SQL consumers immediately with tiny memory footprints. `RESULT_CACHE` memoizes repeated pure lookups across sessions.",
+        upsertLesson(estId, ch5.getId(), "PLSQL-5-5", "Fonctions Pipelinées & Result Cache",
+                "## Streaming & Mise en Cache\nLes fonctions pipelinées (`PIPE ROW`) diffusent les lignes au fil de l'eau avec très peu de mémoire. `RESULT_CACHE` met en cache les résultats purs dans la SGA.",
                 LessonType.QUIZ, 12, List.of(
-                        "PIPE ROW emits rows incrementally without waiting for the entire collection to build.",
-                        "RESULT_CACHE caches function results in SGA and invalidates automatically on table changes.",
-                        "Combine BULK COLLECT + FORALL for 10x-50x faster ETL batch jobs."
+                        "PIPE ROW émet les lignes progressivement sans construire toute la collection.",
+                        "RESULT_CACHE partage le cache dans la SGA et s'invalide automatiquement.",
+                        "Combinez BULK COLLECT + FORALL pour des traitements ETL 10x à 50x plus rapides."
                 ), 5);
 
-        saveBoss(estId, plsql.getId(), ch5.getId(), BossType.CHAPTER_BOSS,
-                "Bulk-Bind Titan", "Colossus of PGA Memory & FORALL", "rose", "🔥",
+        upsertBoss(estId, plsql.getId(), ch5.getId(), BossType.CHAPTER_BOSS,
+                "Titan du Bulk-Bind", "Colosse de la Mémoire PGA & FORALL", "titan", "🔥",
                 180, 70, 250, 120, 90,
                 BossQuestionBank.plsqlCh5(),
                 List.of(
-                        q("p5-amb1", "CRITICAL AMBUSH: After a `BULK COLLECT ... LIMIT 500` fetch, why should you test `EXIT WHEN l_batch.COUNT = 0` instead of `EXIT WHEN cur%NOTFOUND` immediately after FETCH?",
-                                List.of(o("a", "The final partial batch sets %NOTFOUND=TRUE while still containing rows to process"), o("b", "%NOTFOUND is illegal with BULK COLLECT"), o("c", "COUNT is always 500"), o("d", "LIMIT closes the cursor early")),
-                                "a", "HARD", "If the last batch has 120 rows (< 500), %NOTFOUND becomes TRUE immediately—exiting early would drop those 120 rows!")
+                        q("p5-amb1", "EMBUSCADE CRITIQUE : Après `BULK COLLECT ... LIMIT 500`, pourquoi tester `EXIT WHEN l_batch.COUNT = 0` plutôt que `EXIT WHEN cur%NOTFOUND` juste après FETCH ?",
+                                List.of(o("a", "Le dernier lot partiel met %NOTFOUND à TRUE tout en contenant encore des lignes à traiter"), o("b", "%NOTFOUND est interdit avec BULK COLLECT"), o("c", "COUNT vaut toujours 500"), o("d", "LIMIT ferme le curseur trop tôt")),
+                                "a", "HARD", "Si le dernier lot contient 120 lignes (< 500), %NOTFOUND passe à TRUE aussitôt : sortir ferait perdre ces 120 lignes !")
                 ));
 
-        // === FINAL COURSE BOSS: The Oracle Citadel Overlord ===
-        saveBoss(estId, plsql.getId(), null, BossType.FINAL_BOSS,
-                "Oracle Citadel Overlord", "Final Mastery Boss — All 5 PL/SQL Chapters", "citadel", "👑",
+        // === BOSS FINAL DU COURS : Souverain de la Citadelle Oracle ===
+        upsertBoss(estId, plsql.getId(), null, BossType.FINAL_BOSS,
+                "Souverain de la Citadelle Oracle", "Boss Final — Maîtrise des 5 Chapitres PL/SQL", "citadel", "👑",
                 250, 70, 400, 0, 150,
                 BossQuestionBank.plsqlFinal(),
                 List.of(
-                        q("pf-amb1", "FINAL CRITICAL AMBUSH: Which combination preserves an audit log row when a `FORALL ... SAVE EXCEPTIONS` batch rolls back?",
-                                List.of(o("a", "Catch ORA-24381, inspect SQL%BULK_EXCEPTIONS, and log via a PRAGMA AUTONOMOUS_TRANSACTION procedure"), o("b", "Use NOCOPY on the exception handler"), o("c", "Run SQL%ISOPEN inside the trigger"), o("d", "Omit the EXCEPTION block")),
-                                "a", "HARD", "Catching ORA-24381 and delegating error persistence to an autonomous transaction preserves the audit trail even on rollback.")
+                        q("pf-amb1", "EMBUSCADE FINALE : Quelle combinaison préserve une ligne d'audit quand un lot `FORALL ... SAVE EXCEPTIONS` fait ROLLBACK ?",
+                                List.of(o("a", "Capturer ORA-24381, inspecter SQL%BULK_EXCEPTIONS et journaliser via PRAGMA AUTONOMOUS_TRANSACTION"), o("b", "Mettre NOCOPY sur le handler d'exception"), o("c", "Exécuter SQL%ISOPEN dans un trigger"), o("d", "Omettre le bloc EXCEPTION")),
+                                "a", "HARD", "Capturer ORA-24381 et persister l'erreur dans une transaction autonome conserve la trace d'audit même en cas de rollback.")
                 ));
 
-        log.info("PL/SQL Mastery course seeded with 5 chapters, 25 lessons, 5 Chapter Bosses, and 1 Final Boss.");
+        log.info("Cours PL/SQL synchronisé en français (5 chapitres, 25 leçons, 6 boss).");
     }
 
     private void seedBossesForExistingCourses(UUID estId) {
@@ -569,25 +566,37 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
         enrollmentRepository.save(e);
     }
 
-    private CourseModule createModule(UUID estId, UUID courseId, String stableKey, String title, String desc, int orderIndex) {
-        CourseModule m = new CourseModule();
-        m.setEstablishmentId(estId);
-        m.setCourseId(courseId);
-        m.setStableKey(stableKey);
+    private CourseModule upsertModule(UUID estId, UUID courseId, String stableKey, String title, String desc, int orderIndex) {
+        CourseModule m = moduleRepository.findAllByCourseIdOrderByOrderIndexAsc(courseId).stream()
+                .filter(existing -> stableKey.equals(existing.getStableKey()))
+                .findFirst()
+                .orElseGet(() -> {
+                    CourseModule fresh = new CourseModule();
+                    fresh.setEstablishmentId(estId);
+                    fresh.setCourseId(courseId);
+                    fresh.setStableKey(stableKey);
+                    return fresh;
+                });
         m.setTitle(title);
         m.setDescription(desc);
         m.setOrderIndex(orderIndex);
         return moduleRepository.save(m);
     }
 
-    private Lesson createLesson(
+    private Lesson upsertLesson(
             UUID estId, UUID moduleId, String stableKey, String title, String markdown,
             LessonType type, int estMinutes, List<String> takeaways, int orderIndex
     ) {
-        Lesson l = new Lesson();
-        l.setEstablishmentId(estId);
-        l.setModuleId(moduleId);
-        l.setStableKey(stableKey);
+        Lesson l = lessonRepository.findAllByModuleIdOrderByOrderIndexAsc(moduleId).stream()
+                .filter(existing -> stableKey.equals(existing.getStableKey()))
+                .findFirst()
+                .orElseGet(() -> {
+                    Lesson fresh = new Lesson();
+                    fresh.setEstablishmentId(estId);
+                    fresh.setModuleId(moduleId);
+                    fresh.setStableKey(stableKey);
+                    return fresh;
+                });
         l.setTitle(title);
         l.setContentMarkdown(markdown);
         l.setLessonType(type);
@@ -596,6 +605,37 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
         l.setKeyTakeawaysJson(jsonCodec.writeTakeaways(takeaways));
         l.setOrderIndex(orderIndex);
         return lessonRepository.save(l);
+    }
+
+    private void upsertBoss(
+            UUID estId, UUID courseId, UUID moduleId, BossType type,
+            String title, String subtitle, String themeKey, String emoji,
+            int maxHp, int passPct, int xpReward, int fastTrackBonusXp, int coinsReward,
+            List<StoredBossQuestion> questions, List<StoredBossQuestion> ambushQuestions
+    ) {
+        BossEncounter b = (moduleId != null
+                ? bossRepository.findByModuleId(moduleId)
+                : bossRepository.findByCourseIdAndBossType(courseId, type))
+                .orElseGet(() -> {
+                    BossEncounter fresh = new BossEncounter();
+                    fresh.setEstablishmentId(estId);
+                    fresh.setCourseId(courseId);
+                    fresh.setModuleId(moduleId);
+                    fresh.setBossType(type);
+                    return fresh;
+                });
+        b.setTitle(title);
+        b.setSubtitle(subtitle);
+        b.setThemeKey(themeKey);
+        b.setAvatarEmoji(emoji);
+        b.setMaxHp(maxHp);
+        b.setPassThresholdPct(passPct);
+        b.setXpReward(xpReward);
+        b.setFastTrackBonusXp(fastTrackBonusXp);
+        b.setCoinsReward(coinsReward);
+        b.setQuestionsJson(objectMapper.writeValueAsString(questions));
+        b.setAmbushQuestionsJson(objectMapper.writeValueAsString(ambushQuestions));
+        bossRepository.save(b);
     }
 
     private void saveBoss(
