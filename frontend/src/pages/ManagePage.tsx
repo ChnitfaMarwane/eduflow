@@ -1,4 +1,4 @@
-import { BookCheck, Crown, FileSpreadsheet, Hammer, Settings2, Shield, Sparkles, Upload, Users } from 'lucide-react';
+import { BookCheck, Crown, FileSpreadsheet, Hammer, Settings2, Sparkles, Upload, Users } from 'lucide-react';
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GameButton } from '../components/ui/GameButton';
@@ -122,12 +122,9 @@ export function ManagePage() {
             <Crown className="h-6 w-6" />
           </div>
         )}
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            {isGameSkin ? t('manage.guildHallTitle') : t('manage.title')}
-          </h1>
-          <p className="mt-0.5 text-sm text-slate-600">{t('manage.subtitle')}</p>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {isGameSkin ? t('manage.guildHallTitle') : t('manage.title')}
+        </h1>
       </div>
 
       <div role="tablist" className="flex flex-wrap gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5">
@@ -167,10 +164,6 @@ export function ManagePage() {
               <Users className="h-5 w-5 text-emerald-600" />
               <h2 className="text-base font-bold">{t('manage.groupsTitle')}</h2>
             </div>
-            <p className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-              <Shield className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <span>{t('manage.groupIsolationNote')}</span>
-            </p>
             <div className="space-y-2.5">
               {groups.map((g) => (
                 <div key={g.id} className="flex items-center justify-between rounded-xl border border-slate-200 bg-white p-3">

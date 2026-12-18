@@ -266,29 +266,36 @@ class BossAuthoringServiceTest {
 
         when(bossRepository.findByIdAndEstablishmentId(bossId, establishmentId)).thenReturn(Optional.of(boss));
 
-        // baseHit = max(15, round(120 / 3)) = 40
+        // baseHit = max(15, ceil(120 / 3)) = 40
         BossStrikeCheckResponse normalHit = service.checkStrike(learner, bossId, new BossStrikeCheckRequest("q1", "a", false));
         assertThat(normalHit.correct()).isTrue();
         assertThat(normalHit.bossDamage()).isEqualTo(40);
         assertThat(normalHit.playerDamage()).isZero();
-        assertThat(normalHit.healAmount()).isEqualTo(8);
+        assertThat(normalHit.healAmount()).isZero();
+
+        // When Heal Potion is ready (after 2 wrong answers), next right answer heals instead of damaging the boss
+        BossStrikeCheckResponse potionHit = service.checkStrike(learner, bossId, new BossStrikeCheckRequest("q1", "a", false, true));
+        assertThat(potionHit.correct()).isTrue();
+        assertThat(potionHit.bossDamage()).isZero();
+        assertThat(potionHit.playerDamage()).isZero();
+        assertThat(potionHit.healAmount()).isEqualTo(BossAuthoringService.POTION_HEAL_AMOUNT);
 
         BossStrikeCheckResponse normalMiss = service.checkStrike(learner, bossId, new BossStrikeCheckRequest("q1", "b", false));
         assertThat(normalMiss.correct()).isFalse();
         assertThat(normalMiss.bossDamage()).isZero();
-        assertThat(normalMiss.playerDamage()).isEqualTo(20);
+        assertThat(normalMiss.playerDamage()).isEqualTo(BossAuthoringService.NORMAL_PLAYER_DAMAGE);
         assertThat(normalMiss.healAmount()).isZero();
 
         BossStrikeCheckResponse ambushHit = service.checkStrike(learner, bossId, new BossStrikeCheckRequest("a1", "a", true));
         assertThat(ambushHit.correct()).isTrue();
         assertThat(ambushHit.bossDamage()).isEqualTo(80);
         assertThat(ambushHit.playerDamage()).isZero();
-        assertThat(ambushHit.healAmount()).isEqualTo(15);
+        assertThat(ambushHit.healAmount()).isZero();
 
         BossStrikeCheckResponse ambushMiss = service.checkStrike(learner, bossId, new BossStrikeCheckRequest("a1", "b", true));
         assertThat(ambushMiss.correct()).isFalse();
         assertThat(ambushMiss.bossDamage()).isZero();
-        assertThat(ambushMiss.playerDamage()).isEqualTo(28);
+        assertThat(ambushMiss.playerDamage()).isEqualTo(BossAuthoringService.AMBUSH_BASE_PLAYER_DAMAGE);
         assertThat(ambushMiss.healAmount()).isZero();
     }
 

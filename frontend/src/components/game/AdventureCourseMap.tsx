@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnimatedBackdrop } from '../ui/AnimatedBackdrop';
 import { GameButton } from '../ui/GameButton';
 import { GameCard } from '../ui/GameCard';
 import { useThemeMode } from '../../context/ThemeModeContext';
@@ -320,12 +321,9 @@ export function AdventureCourseMap({
   return (
     <section data-testid="adventure-course-map" className="space-y-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="font-display text-xl font-bold text-slate-900">
-            {t('adventure.mapHeading')}
-          </h2>
-          <p className="text-xs font-semibold text-slate-600">{t('adventure.mapSubtitle')}</p>
-        </div>
+        <h2 className="font-display text-xl font-bold text-slate-900">
+          {t('adventure.mapHeading')}
+        </h2>
         <span className="inline-flex items-center gap-1.5 rounded-full border-2 border-amber-300 bg-amber-100 px-3.5 py-1 font-display text-xs font-bold text-amber-950">
           <Trophy className="h-4 w-4 text-amber-600" />
           {t('adventure.bossesDefeatedCount', {
@@ -394,9 +392,6 @@ export function AdventureCourseMap({
                     ) : null}
                   </div>
                   <h3 className="font-display text-lg font-bold">{chapter.title}</h3>
-                  {chapter.description && (
-                    <p className="text-xs text-white/90">{chapter.description}</p>
-                  )}
                 </div>
 
                 {/* Direct Challenge / Fast-Track Skip Ahead Action */}
@@ -421,7 +416,8 @@ export function AdventureCourseMap({
               </div>
 
               {/* Winding Stepping-Stone Trail */}
-              <div className="relative px-4 py-7 sm:px-8">
+              <div className="relative overflow-hidden px-4 py-7 sm:px-8">
+                {chapter.unlocked && <AnimatedBackdrop variant="map" accent="game" />}
                 {!chapter.unlocked ? (
                   /* Dimmed Chains & Padlock Overlay for Locked Chapters */
                   <div className="flex flex-col items-center justify-center gap-3 py-8 text-center">
@@ -448,6 +444,7 @@ export function AdventureCourseMap({
                         strokeWidth="6"
                         strokeDasharray="12 10"
                         strokeLinecap="round"
+                        className="ef-dash-flow"
                       />
                     </svg>
 
@@ -554,14 +551,16 @@ export function AdventureCourseMap({
                                 )}
                               </div>
                               <h4 className="mt-1 font-display text-base font-bold">{boss.title}</h4>
-                              <p className="text-xs text-slate-300">
-                                {boss.remainingUncompletedLessons > 0 && !boss.defeated
-                                  ? t('adventure.bossSkipPitch', {
-                                      count: boss.remainingUncompletedLessons,
-                                      xp: boss.xpReward + boss.fastTrackBonusXp,
-                                    })
-                                  : t('adventure.bossRewardPitch', { xp: boss.xpReward })}
-                              </p>
+                              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] font-bold">
+                                <span className="rounded-full bg-amber-400/20 px-2 py-0.5 text-amber-200">
+                                  +{boss.xpReward + (boss.remainingUncompletedLessons > 0 && !boss.defeated ? boss.fastTrackBonusXp : 0)} XP
+                                </span>
+                                {boss.remainingUncompletedLessons > 0 && !boss.defeated && (
+                                  <span className="rounded-full bg-emerald-400/20 px-2 py-0.5 text-emerald-200">
+                                    ⚡ Skip {boss.remainingUncompletedLessons}
+                                  </span>
+                                )}
+                              </div>
                             </div>
                           </div>
 

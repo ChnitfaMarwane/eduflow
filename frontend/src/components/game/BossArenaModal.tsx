@@ -45,10 +45,13 @@ const CONFETTI_PIECES = [
 ];
 
 const HERO_MAX_HP = 100;
-const POTION_HEAL_AMOUNT = 25;
-const COMBO_HEAL_FALLBACK = 10;
-const STRIKE_PAUSE_MS_GAME = 680;
-const STRIKE_PAUSE_MS_CLASSIC = 420;
+const POTION_HEAL_AMOUNT = 35;
+const HITS_TO_DEFEAT = 5;
+const WRONG_FOR_POTION = 2;
+const NORMAL_PLAYER_DAMAGE = 25;
+const AMBUSH_PLAYER_DAMAGE = 30;
+const STRIKE_PAUSE_MS_GAME = 1050;
+const STRIKE_PAUSE_MS_CLASSIC = 520;
 
 export function BossArenaModal({
   battle,
@@ -72,14 +75,19 @@ export function BossArenaModal({
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [ambushAnswer, setAmbushAnswer] = useState<string | null>(null);
+  const [answerHistory, setAnswerHistory] = useState<
+    Array<{ questionId: string; optionId: string; ambush: boolean }>
+  >([]);
 
-  // Live RPG combat telemetry
+  // Live RPG combat telemetry (real-time per-answer HP & 2-wrong-answers Heal Potion)
   const [heroHp, setHeroHp] = useState(HERO_MAX_HP);
   const [bossHp, setBossHp] = useState(battle.maxHp);
   const [combo, setCombo] = useState(0);
-  const [potionUsed, setPotionUsed] = useState(false);
+  const [wrongSincePotion, setWrongSincePotion] = useState(0);
   const [battleFx, setBattleFx] = useState<BattleFx | null>(null);
   const [striking, setStriking] = useState(false);
+
+  const potionReady = wrongSincePotion >= WRONG_FOR_POTION;
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -119,78 +127,92 @@ export function BossArenaModal({
     }
   };
 
-  const handleUsePotion = () => {
-    if (!isGameSkin || potionUsed || result || striking || submitting) return;
-    setPotionUsed(true);
-    setHeroHp((prev) => Math.min(HERO_MAX_HP, prev + POTION_HEAL_AMOUNT));
-    fxSeqRef.current += 1;
-    setBattleFx({
-      id: fxSeqRef.current,
-      type: 'potion',
-      heal: POTION_HEAL_AMOUNT,
-    });
-  };
-
   const handleNextOrSubmit = async () => {
     if (!currentQuestion || !selectedForCurrent || submitting || striking) return;
 
     setStriking(true);
     setError(null);
 
-    const baseHit = Math.max(15, Math.round(battle.maxHp / Math.max(1, battle.questions.length)));
-    const fallbackBossDamage = isAmbushStep ? baseHit * 2 : baseHit;
+    const hitsRequired = Math.min(HITS_TO_DEFEAT, Math.max(1, battle.questions.length));
+    const baseHit = Math.max(15, Math.ceil(battle.maxHp / hitsRequired));
+    const currentPotionReady = potionReady;
 
-    // Live strike evaluation with graceful fallback so offline/error never blocks battle completion
-    let strike = {
-      correct: true,
-      bossDamage: fallbackBossDamage,
-      playerDamage: 0,
-      healAmount: 0,
-    };
-
+    // Live strike evaluation directly against the backend — never fakes a hit on wrong answers
+    let strike: { correct: boolean; bossDamage: number; playerDamage: number; healAmount: number };
     try {
       const checkRes = await gamificationApi.checkBossStrike(battle.bossId, {
         questionId: currentQuestion.id,
         optionId: selectedForCurrent,
         ambush: isAmbushStep,
+        potionReady: currentPotionReady,
       });
-      if (checkRes && typeof checkRes.correct === 'boolean') {
-        strike = {
-          correct: checkRes.correct,
-          bossDamage: checkRes.bossDamage > 0 ? checkRes.bossDamage : fallbackBossDamage,
-          playerDamage: checkRes.playerDamage > 0 ? checkRes.playerDamage : 22,
-          healAmount: Math.max(0, checkRes.healAmount ?? 0),
-        };
-      }
+      strike = {
+        correct: Boolean(checkRes.correct),
+        bossDamage: Math.max(0, checkRes.bossDamage ?? 0),
+        playerDamage: Math.max(0, checkRes.playerDamage ?? 0),
+        healAmount: Math.max(0, checkRes.healAmount ?? 0),
+      };
     } catch {
-      // Fallback optimistic strike
+      if (!unmountedRef.current) {
+        setError(t('boss.submitError'));
+        setStriking(false);
+      }
+      return;
     }
 
     if (unmountedRef.current) return;
 
+    const nextHistory = [
+      ...answerHistory,
+      { questionId: currentQuestion.id, optionId: selectedForCurrent, ambush: isAmbushStep },
+    ];
+    setAnswerHistory(nextHistory);
+
+    let nextHeroHp = heroHp;
+    let nextBossHp = bossHp;
+
     if (strike.correct) {
-      const nextCombo = combo + 1;
-      setCombo(nextCombo);
-      const dmg = strike.bossDamage;
-      const heal = strike.healAmount > 0 ? strike.healAmount : nextCombo >= 2 ? COMBO_HEAL_FALLBACK : 0;
+      if (currentPotionReady) {
+        // Heal Potion earned after 2 wrong answers: heals Hero, deals 0 damage to Boss!
+        const heal = strike.healAmount > 0 ? strike.healAmount : POTION_HEAL_AMOUNT;
+        nextHeroHp = Math.min(HERO_MAX_HP, heroHp + heal);
+        setHeroHp(nextHeroHp);
+        setWrongSincePotion(0);
+        setCombo((c) => c + 1);
 
-      setBossHp((prev) => Math.max(0, prev - dmg));
-      if (heal > 0) {
-        setHeroHp((prev) => Math.min(HERO_MAX_HP, prev + heal));
+        fxSeqRef.current += 1;
+        setBattleFx({
+          id: fxSeqRef.current,
+          type: 'potion',
+          heal,
+        });
+      } else {
+        // Direct strike on Boss!
+        const dmg = strike.bossDamage > 0 ? strike.bossDamage : isAmbushStep ? baseHit * 2 : baseHit;
+        nextBossHp = Math.max(0, bossHp - dmg);
+        setBossHp(nextBossHp);
+        setCombo((c) => c + 1);
+
+        fxSeqRef.current += 1;
+        setBattleFx({
+          id: fxSeqRef.current,
+          type: 'heroStrike',
+          damage: dmg,
+          critical: isAmbushStep,
+        });
       }
-
-      fxSeqRef.current += 1;
-      setBattleFx({
-        id: fxSeqRef.current,
-        type: 'heroStrike',
-        damage: dmg,
-        critical: isAmbushStep,
-        heal: heal > 0 ? heal : undefined,
-      });
     } else {
+      // Wrong answer: Boss immediately counterattacks and damages Hero in real time!
       setCombo(0);
-      const pDmg = strike.playerDamage > 0 ? strike.playerDamage : 22;
-      setHeroHp((prev) => Math.max(5, prev - pDmg));
+      const pDmg =
+        strike.playerDamage > 0
+          ? strike.playerDamage
+          : isAmbushStep
+            ? AMBUSH_PLAYER_DAMAGE
+            : NORMAL_PLAYER_DAMAGE;
+      nextHeroHp = Math.max(0, heroHp - pDmg);
+      setHeroHp(nextHeroHp);
+      setWrongSincePotion((w) => w + 1);
 
       fxSeqRef.current += 1;
       setBattleFx({
@@ -200,7 +222,7 @@ export function BossArenaModal({
       });
     }
 
-    // Pause briefly so the learner sees the full strike/heal/counterattack animation
+    // Pause briefly so the learner sees the full strike/heal/counterattack animation & HP bar update
     await new Promise<void>((resolve) => {
       advanceTimerRef.current = window.setTimeout(() => {
         advanceTimerRef.current = null;
@@ -210,7 +232,8 @@ export function BossArenaModal({
 
     if (unmountedRef.current) return;
 
-    if (stepIndex < totalSteps - 1) {
+    const battleOverInRealtime = nextBossHp <= 0 || nextHeroHp <= 0 || stepIndex >= totalSteps - 1;
+    if (!battleOverInRealtime) {
       setStepIndex((i) => i + 1);
       setStriking(false);
       return;
@@ -218,10 +241,14 @@ export function BossArenaModal({
 
     setSubmitting(true);
     try {
+      const nextAnswers = isAmbushStep
+        ? answers
+        : { ...answers, [currentQuestion.id]: selectedForCurrent };
       const submitRes = await gamificationApi.submitBossBattle(battle.bossId, {
-        answers,
+        answers: nextAnswers,
         ambushQuestionId: battle.ambushTriggered && battle.ambushQuestion ? battle.ambushQuestion.id : null,
-        ambushSelectedOptionId: ambushAnswer,
+        ambushSelectedOptionId: isAmbushStep ? selectedForCurrent : ambushAnswer,
+        answerHistory: nextHistory,
       });
 
       if (unmountedRef.current) return;
@@ -229,11 +256,8 @@ export function BossArenaModal({
       if (isGameSkin) {
         if (submitRes.victory) {
           setBossHp(0);
-        } else {
-          setBossHp((prev) =>
-            Math.max(prev, Math.max(15, Math.round((battle.maxHp * (100 - submitRes.scorePercentage)) / 100)))
-          );
-          setHeroHp((prev) => Math.min(prev, 10));
+        } else if (nextHeroHp <= 0) {
+          setHeroHp(0);
         }
       }
 
@@ -252,11 +276,7 @@ export function BossArenaModal({
   };
 
   const battleOutcome = result ? (result.victory ? 'victory' : 'defeat') : null;
-  const potionState: PotionState = potionUsed
-    ? 'used'
-    : result || striking || submitting
-      ? 'disabled'
-      : 'ready';
+  const potionState: PotionState = potionReady && !result ? 'ready' : 'hidden';
   const busy = submitting || striking;
   const leveledUp = Boolean(
     result?.victory &&
@@ -530,7 +550,6 @@ export function BossArenaModal({
             isAmbushStep={isAmbushStep}
             potionState={potionState}
             potionHeal={POTION_HEAL_AMOUNT}
-            onUsePotion={handleUsePotion}
           />
         </div>
 
@@ -756,14 +775,16 @@ export function BossArenaModal({
               {error && <p className="text-xs font-bold text-rose-600">{error}</p>}
 
               <div className="flex items-center justify-between pt-2">
-                <span className="text-xs font-semibold text-slate-500">
-                  {battle.remainingUncompletedLessons > 0
-                    ? t('boss.fastTrackHint', { count: battle.remainingUncompletedLessons })
-                    : t('boss.challengeReadyHint')}
-                </span>
+                {potionReady ? (
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800">
+                    🧪 {t('boss.potionNextAnswerHint', 'Right answer = Heal +35 HP')}
+                  </span>
+                ) : (
+                  <span />
+                )}
                 <GameButton
                   type="button"
-                  variant={isAmbushStep ? 'reward' : 'play'}
+                  variant={potionReady ? 'play' : isAmbushStep ? 'reward' : 'play'}
                   size="md"
                   disabled={!selectedForCurrent || busy}
                   onClick={() => void handleNextOrSubmit()}
@@ -774,9 +795,9 @@ export function BossArenaModal({
                       ? t('boss.submitting')
                       : striking
                         ? t('boss.striking', 'Striking...')
-                        : stepIndex < totalSteps - 1
-                          ? t('boss.strikeNext')
-                          : t('boss.finalStrike')}
+                        : potionReady
+                          ? t('boss.healAction', 'Answer & Heal')
+                          : t('boss.strikeNext')}
                   </span>
                 </GameButton>
               </div>

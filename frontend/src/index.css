@@ -87,3 +87,72 @@
 .animate-float-slow {
   animation: floatSlow 4.5s ease-in-out infinite;
 }
+
+@keyframes efOrbDriftA {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(48px, 32px, 0) scale(1.12); }
+}
+
+@keyframes efOrbDriftB {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(-52px, 38px, 0) scale(1.08); }
+}
+
+@keyframes efOrbDriftC {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(36px, -36px, 0) scale(1.1); }
+}
+
+@keyframes efCloudDrift {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(calc(100vw + 340px), 0, 0); }
+}
+
+@keyframes efMoteRise {
+  0% {
+    transform: translate3d(0, 0, 0) scale(0.7);
+    opacity: 0;
+  }
+  20% {
+    opacity: 0.85;
+  }
+  80% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(18px, -160px, 0) scale(1.15);
+    opacity: 0;
+  }
+}
+
+@keyframes efDashFlow {
+  to {
+    stroke-dashoffset: -44;
+  }
+}
+
+@keyframes efHillSway {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(-14px, 4px, 0); }
+}
+
+.ef-orb-drift-a { animation: efOrbDriftA 16s ease-in-out infinite; }
+.ef-orb-drift-b { animation: efOrbDriftB 20s ease-in-out infinite; }
+.ef-orb-drift-c { animation: efOrbDriftC 18s ease-in-out infinite; }
+.ef-cloud-drift { animation: efCloudDrift 38s linear infinite; will-change: transform; }
+.ef-mote-rise { animation: efMoteRise 13s ease-in-out infinite; will-change: transform, opacity; }
+.ef-dash-flow { animation: efDashFlow 2.2s linear infinite; }
+.ef-hill-sway { animation: efHillSway 9s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-slow,
+  .ef-orb-drift-a,
+  .ef-orb-drift-b,
+  .ef-orb-drift-c,
+  .ef-cloud-drift,
+  .ef-mote-rise,
+  .ef-dash-flow,
+  .ef-hill-sway {
+    animation: none !important;
+  }
+}

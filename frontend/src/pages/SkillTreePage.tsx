@@ -27,6 +27,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { AnimatedBackdrop } from '../components/ui/AnimatedBackdrop';
 import { GameButton } from '../components/ui/GameButton';
 import { GameCard } from '../components/ui/GameCard';
 import { useThemeMode } from '../context/ThemeModeContext';
@@ -254,7 +255,6 @@ export function SkillTreePage() {
               {isGameSkin ? t('skillTree.worldMapTitle') : t('skillTree.title')}
             </h1>
           </div>
-          <p className="mt-1 text-sm text-slate-600">{t('skillTree.subtitle')}</p>
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
@@ -290,10 +290,11 @@ export function SkillTreePage() {
       {/* Interactive World Map Canvas + Inspector */}
       <div className="grid gap-6 lg:grid-cols-3">
         <GameCard
-          className={`h-[540px] overflow-hidden lg:col-span-2 ${
+          className={`relative h-[540px] overflow-hidden lg:col-span-2 ${
             isGameSkin ? '!bg-gradient-to-br !from-sky-50 !via-emerald-50/40 !to-amber-50/40' : ''
           }`}
         >
+          <AnimatedBackdrop variant="map" accent={isGameSkin ? 'game' : 'classic'} />
           <ReactFlow
             nodes={flowNodes}
             edges={flowEdges}

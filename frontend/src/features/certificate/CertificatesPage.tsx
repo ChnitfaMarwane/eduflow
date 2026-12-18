@@ -151,12 +151,6 @@ export function CertificatesPage() {
               {t('certificate.pageTitle', 'Verifiable Certificates')}
             </h1>
           </div>
-          <p className="mt-1 text-sm text-slate-600">
-            {t(
-              'certificate.pageSubtitle',
-              'Download cryptographically signed PDF diplomas with scannable QR verification codes.'
-            )}
-          </p>
         </div>
       </div>
 

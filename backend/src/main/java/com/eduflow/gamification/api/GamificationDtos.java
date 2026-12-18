@@ -303,11 +303,27 @@ public final class GamificationDtos {
     ) {
     }
 
+    public record BossAnswerTurn(
+            String questionId,
+            String optionId,
+            boolean ambush
+    ) {
+    }
+
+    @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
     public record BossBattleSubmitRequest(
             @NotNull Map<String, String> answers,
             String ambushQuestionId,
-            String ambushSelectedOptionId
+            String ambushSelectedOptionId,
+            List<BossAnswerTurn> answerHistory
     ) {
+        public BossBattleSubmitRequest(
+                Map<String, String> answers,
+                String ambushQuestionId,
+                String ambushSelectedOptionId
+        ) {
+            this(answers, ambushQuestionId, ambushSelectedOptionId, null);
+        }
     }
 
     public record BossQuestionFeedback(

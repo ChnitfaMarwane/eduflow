@@ -76,11 +76,16 @@ public final class BossAuthoringDtos {
     ) {
     }
 
+    @JsonIgnoreProperties(ignoreUnknown = true)
     public record BossStrikeCheckRequest(
             @NotBlank String questionId,
             @NotBlank String optionId,
-            boolean ambush
+            boolean ambush,
+            boolean potionReady
     ) {
+        public BossStrikeCheckRequest(String questionId, String optionId, boolean ambush) {
+            this(questionId, optionId, ambush, false);
+        }
     }
 
     /**

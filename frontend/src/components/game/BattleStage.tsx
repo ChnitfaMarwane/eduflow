@@ -22,7 +22,7 @@ export interface BattleFx {
 
 export type BattleOutcome = 'victory' | 'defeat' | null;
 
-export type PotionState = 'ready' | 'used' | 'disabled';
+export type PotionState = 'hidden' | 'ready' | 'used' | 'disabled';
 
 interface BattleStageProps {
   battle: BossBattleStart;
@@ -379,7 +379,7 @@ function HpBar({
         <motion.div
           initial={false}
           animate={{ width: `${pct}%` }}
-          transition={{ duration: 0.55, delay: 0.85, ease: 'easeOut' }}
+          transition={{ duration: 0.45, delay: 0.52, ease: 'easeOut' }}
           className={`absolute inset-y-0 ${side} rounded-full bg-amber-100/85`}
         />
         <motion.div
@@ -508,9 +508,8 @@ export function BattleStage({
   stepIndex,
   totalSteps,
   isAmbushStep,
-  potionState = 'disabled',
-  potionHeal = 25,
-  onUsePotion,
+  potionState = 'hidden',
+  potionHeal = 35,
 }: BattleStageProps) {
   const { t } = useTranslation();
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
@@ -980,30 +979,28 @@ export function BattleStage({
           )}
         </motion.div>
 
-        {/* Battle HUD row: potion + mute */}
-        <div className="flex items-center justify-between gap-2">
-          {onUsePotion ? (
-            <motion.button
-              type="button"
-              whileTap={potionState === 'ready' ? { scale: 0.94 } : undefined}
-              onClick={onUsePotion}
-              disabled={potionState !== 'ready'}
-              data-testid="boss-heal-potion-btn"
-              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 font-display text-[11px] font-bold transition ${
-                potionState === 'ready'
-                  ? 'border-emerald-300/70 bg-emerald-500/20 text-emerald-100 shadow-[0_0_10px_rgba(52,211,153,0.35)] hover:bg-emerald-500/30'
-                  : 'cursor-not-allowed border-white/10 bg-white/5 text-white/40'
-              }`}
-            >
-              <FlaskConical className="h-3.5 w-3.5" />
-              <span>{t('boss.healPotion', 'Heal Potion')}</span>
-              <span className="font-mono text-[10px] opacity-80">
-                {potionState === 'used' ? t('boss.potionUsed', 'Used') : `+${potionHeal} HP`}
-              </span>
-            </motion.button>
-          ) : (
-            <span />
-          )}
+        {/* Battle HUD row: heal potion (only appears after 2 wrong answers) + mute */}
+        <div className="flex min-h-[28px] items-center justify-between gap-2">
+          <AnimatePresence>
+            {potionState === 'ready' ? (
+              <motion.div
+                key="potion-ready-pill"
+                initial={{ opacity: 0, scale: 0.8, x: -10 }}
+                animate={{ opacity: 1, scale: 1, x: 0 }}
+                exit={{ opacity: 0, scale: 0.8 }}
+                data-testid="boss-heal-potion-btn"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300/80 bg-emerald-500/25 px-3 py-1 font-display text-[11px] font-bold text-emerald-100 shadow-[0_0_14px_rgba(52,211,153,0.45)]"
+              >
+                <FlaskConical className="h-3.5 w-3.5 animate-bounce text-emerald-300" />
+                <span>{t('boss.healPotionReady', 'Heal Potion Ready')}</span>
+                <span className="font-mono text-[10px] text-emerald-200">
+                  +{potionHeal} HP
+                </span>
+              </motion.div>
+            ) : (
+              <span key="potion-hidden" />
+            )}
+          </AnimatePresence>
           <button
             type="button"
             onClick={toggleMute}

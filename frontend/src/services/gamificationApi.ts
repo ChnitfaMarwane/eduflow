@@ -100,6 +100,7 @@ export const gamificationApi = {
       answers: Record<string, string>;
       ambushQuestionId?: string | null;
       ambushSelectedOptionId?: string | null;
+      answerHistory?: Array<{ questionId: string; optionId: string; ambush: boolean }>;
     }
   ): Promise<BossBattleSubmitResult> {
     return apiRequest<BossBattleSubmitResult>(`/api/v1/gamification/bosses/${bossId}/submit`, {
@@ -110,7 +111,7 @@ export const gamificationApi = {
 
   checkBossStrike(
     bossId: string,
-    payload: { questionId: string; optionId: string; ambush: boolean }
+    payload: { questionId: string; optionId: string; ambush: boolean; potionReady?: boolean }
   ): Promise<{ correct: boolean; bossDamage: number; playerDamage: number; healAmount: number }> {
     return apiRequest<{ correct: boolean; bossDamage: number; playerDamage: number; healAmount: number }>(
       `/api/v1/gamification/bosses/${bossId}/check-strike`,

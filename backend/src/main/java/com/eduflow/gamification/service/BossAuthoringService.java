@@ -41,10 +41,10 @@ public class BossAuthoringService {
 
     public static final int MAX_OPTIONS = 8;
     public static final int MAX_QUESTIONS = 60;
-    public static final int AMBUSH_BASE_PLAYER_DAMAGE = 28;
-    public static final int NORMAL_PLAYER_DAMAGE = 20;
-    public static final int AMBUSH_HEAL = 15;
-    public static final int NORMAL_HEAL = 8;
+    public static final int HITS_TO_DEFEAT = 5;
+    public static final int AMBUSH_BASE_PLAYER_DAMAGE = 30;
+    public static final int NORMAL_PLAYER_DAMAGE = 25;
+    public static final int POTION_HEAL_AMOUNT = 35;
     public static final int MIN_BASE_HIT = 15;
 
     private static final TypeReference<List<StoredBossQuestion>> QUESTION_LIST_TYPE = new TypeReference<>() {
@@ -164,17 +164,26 @@ public class BossAuthoringService {
 
         boolean correct = request.optionId() != null
                 && question.correctOptionId() != null
-                && request.optionId().trim().equals(question.correctOptionId());
+                && request.optionId().trim().equalsIgnoreCase(question.correctOptionId().trim());
 
-        int totalQuestions = Math.max(1, questions.size());
-        int baseHit = Math.max(MIN_BASE_HIT, (int) Math.round((double) boss.getMaxHp() / totalQuestions));
+        int hitsRequired = Math.min(HITS_TO_DEFEAT, Math.max(1, questions.size()));
+        int baseHit = Math.max(MIN_BASE_HIT, (int) Math.ceil((double) boss.getMaxHp() / hitsRequired));
 
         if (correct) {
+            if (request.potionReady()) {
+                // Heal Potion earned after 2 wrong answers: next right answer heals Hero instead of damaging Boss
+                return new BossStrikeCheckResponse(
+                        true,
+                        0,
+                        0,
+                        POTION_HEAL_AMOUNT
+                );
+            }
             return new BossStrikeCheckResponse(
                     true,
                     request.ambush() ? baseHit * 2 : baseHit,
                     0,
-                    request.ambush() ? AMBUSH_HEAL : NORMAL_HEAL
+                    0
             );
         }
         return new BossStrikeCheckResponse(

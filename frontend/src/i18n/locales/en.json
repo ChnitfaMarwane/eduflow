@@ -489,6 +489,9 @@
     "comboBadge": "{{count}}x COMBO",
     "critLabel": "CRIT x2!",
     "healPotion": "Heal Potion",
+    "healPotionReady": "Heal Potion Ready",
+    "potionNextAnswerHint": "Right answer = Heal +35 HP (0 boss dmg)",
+    "healAction": "Answer & Heal",
     "potionUsed": "Used",
     "muteSfx": "Mute sound effects",
     "unmuteSfx": "Unmute sound effects",
@@ -723,6 +726,6 @@
     "loadError": "Unable to load reward shop."
   },
   "footer": {
-    "complianceNote": "Stateless Spring Boot 4.2 (Java 21) • PostgreSQL • Redis AOF • SeaweedFS S3 • React 18 + React Flow"
+    "complianceNote": "EduFlow"
   }
 }

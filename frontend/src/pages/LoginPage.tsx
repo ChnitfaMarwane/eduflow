@@ -2,6 +2,7 @@ import { motion } from 'framer-motion';
 import { Crown, Globe, GraduationCap, KeyRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AnimatedBackdrop } from '../components/ui/AnimatedBackdrop';
 import { CloudTransition, type CloudPhase } from '../components/ui/CloudTransition';
 import { GameButton } from '../components/ui/GameButton';
 import { useAuth } from '../context/AuthContext';
@@ -78,14 +79,17 @@ export function LoginPage() {
       {/* Animated Parting Clouds Overlay */}
       <CloudTransition phase={cloudPhase} accent={portalRole} />
 
+      {/* Live Animated Sky / Aurora / Floating Particles Backdrop */}
+      <AnimatedBackdrop variant="login" accent={isGameSkin ? portalRole : 'classic'} />
+
       {/* Illustrated Sky / Floating Island Backdrop (Game Skin) */}
       {isGameSkin && (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="absolute left-12 top-14 h-24 w-24 rounded-full bg-amber-200/80 blur-xl" />
+          <div className="ef-orb-drift-a absolute left-12 top-14 h-28 w-28 rounded-full bg-amber-200/80 blur-xl" />
           <svg
             viewBox="0 0 1440 320"
             preserveAspectRatio="none"
-            className="absolute bottom-0 left-0 h-44 w-full opacity-90"
+            className="ef-hill-sway absolute bottom-0 left-[-2%] h-44 w-[104%] opacity-90"
           >
             <path
               fill={isProfessor ? '#C7D2FE' : '#BBF7D0'}

@@ -192,17 +192,6 @@ export function ShopPage() {
                 : t('shop.classicTitle', 'Learner Rewards Catalog')}
             </h1>
           </div>
-          <p className="mt-1 text-sm text-slate-600">
-            {isGameSkin
-              ? t(
-                  'shop.gameSubtitle',
-                  'Spend your hard-earned quest coins on cosmetic frames, titles, map themes, and streak shields.'
-                )
-              : t(
-                  'shop.classicSubtitle',
-                  'Redeem your learning coins for profile customizations and streak protection.'
-                )}
-          </p>
         </div>
 
         <div

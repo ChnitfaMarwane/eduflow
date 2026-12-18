@@ -940,11 +940,6 @@ export function DashboardPage() {
                                 <h3 className="text-[15px] font-bold leading-snug text-slate-900">
                                   {course.title}
                                 </h3>
-                                {course.description && (
-                                  <p className="mt-1 line-clamp-2 text-xs text-slate-600">
-                                    {course.description}
-                                  </p>
-                                )}
                               </div>
 
                               {course.prerequisiteStatus.expression && (

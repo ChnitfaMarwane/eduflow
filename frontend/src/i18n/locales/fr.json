@@ -489,6 +489,9 @@
     "comboBadge": "COMBO x{{count}}",
     "critLabel": "CRITIQUE x2 !",
     "healPotion": "Potion de soin",
+    "healPotionReady": "Potion de soin prête",
+    "potionNextAnswerHint": "Bonne réponse = Soin +35 PV (0 dégât boss)",
+    "healAction": "Répondre & Soigner",
     "potionUsed": "Utilisée",
     "muteSfx": "Couper les effets sonores",
     "unmuteSfx": "Activer les effets sonores",
@@ -723,6 +726,6 @@
     "loadError": "Impossible de charger la boutique."
   },
   "footer": {
-    "complianceNote": "Spring Boot 4.2 Stateless (Java 21) • PostgreSQL • Redis AOF • SeaweedFS S3 • React 18 + React Flow"
+    "complianceNote": "EduFlow"
   }
 }

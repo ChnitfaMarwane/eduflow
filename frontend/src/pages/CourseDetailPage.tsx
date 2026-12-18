@@ -206,12 +206,7 @@ export function CourseDetailPage() {
           </span>
         </div>
 
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">{adventureMap.courseTitle}</h1>
-          {adventureMap.courseDescription && (
-            <p className="mt-1.5 text-sm text-slate-600">{adventureMap.courseDescription}</p>
-          )}
-        </div>
+        <h1 className="text-2xl font-bold text-slate-900">{adventureMap.courseTitle}</h1>
 
         <div>
           <div className="mb-1.5 flex justify-between text-xs font-bold text-slate-600">
@@ -253,12 +248,9 @@ export function CourseDetailPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Trophy className={isGameSkin ? 'h-5 w-5 text-amber-500' : 'h-4 w-4 text-[#0056D2]'} />
-            <div>
-              <h2 className="text-sm font-bold text-slate-900">
-                {t('game.courseLeaderboardTitle', { course: adventureMap.courseTitle })}
-              </h2>
-              <p className="text-[11px] text-slate-500">{t('game.courseLeaderboardSubtitle')}</p>
-            </div>
+            <h2 className="text-sm font-bold text-slate-900">
+              {t('game.courseLeaderboardTitle', { course: adventureMap.courseTitle })}
+            </h2>
           </div>
           {isLearner && courseLeaderboard && courseLeaderboard.myRank > 0 && (
             <span

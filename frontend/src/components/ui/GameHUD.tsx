@@ -26,6 +26,7 @@ import { useGamification } from '../../context/GamificationContext';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import type { SupportedLanguage } from '../../i18n/i18n';
 import { DailyRewardModal } from '../game/DailyRewardModal';
+import { AnimatedBackdrop } from './AnimatedBackdrop';
 
 interface AppChromeProps {
   apiState: 'checking' | 'online' | 'offline';
@@ -133,7 +134,8 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
 
   if (isGameSkin) {
     return (
-      <div className="flex min-h-screen flex-col">
+      <div className="relative flex min-h-screen flex-col">
+        <AnimatedBackdrop variant="global" accent="game" />
         {/* Persistent Top Adventure HUD */}
         <header className="sticky top-0 z-40 border-b-4 border-sky-800/80 bg-gradient-to-r from-[#1E3A8A] via-[#1D4ED8] to-[#0369A1] text-white shadow-lg">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
@@ -279,9 +281,9 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
           </div>
         </header>
 
-        <div className="flex-1">{children}</div>
+        <div className="relative z-10 flex-1">{children}</div>
 
-        <footer className="border-t-2 border-sky-200/80 bg-white/75 py-3.5 text-center text-xs font-semibold text-slate-600 backdrop-blur">
+        <footer className="relative z-10 border-t-2 border-sky-200/80 bg-white/75 py-2.5 text-center text-xs font-semibold text-slate-500 backdrop-blur">
           {t('footer.complianceNote')}
         </footer>
 
@@ -294,7 +296,8 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
 
   // CLASSIC MODERN LMS SKIN (Crisp #F5F7FA canvas, #FFFFFF top bar + left sidebar, #0056D2 accents)
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5F7FA] text-slate-900">
+    <div className="relative flex min-h-screen flex-col bg-[#F5F7FA] text-slate-900">
+      <AnimatedBackdrop variant="global" accent="classic" />
       {/* Clean Modern LMS Top Header */}
       <header className="sticky top-0 z-40 border-b border-[#E2E8F0] bg-white">
         <div className="flex h-14 items-center justify-between px-4 sm:px-6">
@@ -483,9 +486,9 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
             })}
           </nav>
 
-          <div className="flex-1">{children}</div>
+          <div className="relative z-10 flex-1">{children}</div>
 
-          <footer className="border-t border-[#E2E8F0] bg-white py-3.5 text-center text-xs text-slate-500">
+          <footer className="relative z-10 border-t border-[#E2E8F0] bg-white py-2.5 text-center text-xs text-slate-500">
             {t('footer.complianceNote')}
           </footer>
         </div>

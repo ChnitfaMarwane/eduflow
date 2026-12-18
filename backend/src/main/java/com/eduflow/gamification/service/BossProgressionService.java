@@ -19,6 +19,7 @@ import com.eduflow.curriculum.service.CurriculumJsonCodec;
 import com.eduflow.curriculum.service.ProgressService;
 import com.eduflow.gamification.api.GamificationDtos.AdventureChapterNode;
 import com.eduflow.gamification.api.GamificationDtos.AdventureLessonNode;
+import com.eduflow.gamification.api.GamificationDtos.BossAnswerTurn;
 import com.eduflow.gamification.api.GamificationDtos.BossBattleStartResponse;
 import com.eduflow.gamification.api.GamificationDtos.BossBattleSubmitRequest;
 import com.eduflow.gamification.api.GamificationDtos.BossBattleSubmitResponse;
@@ -370,37 +371,117 @@ public class BossProgressionService {
         }
 
         List<StoredBossQuestion> questions = readQuestions(boss.getQuestionsJson());
+        List<StoredBossQuestion> ambushPool = readQuestions(boss.getAmbushQuestionsJson());
         Map<String, String> submittedAnswers = request.answers() != null ? request.answers() : Map.of();
 
         int correctCount = 0;
-        List<BossQuestionFeedback> feedback = new ArrayList<>();
-        for (StoredBossQuestion q : questions) {
-            String chosen = submittedAnswers.get(q.id());
-            boolean isCorrect = q.correctOptionId() != null && q.correctOptionId().equalsIgnoreCase(chosen != null ? chosen.trim() : "");
-            if (isCorrect) {
-                correctCount++;
-            }
-            feedback.add(new BossQuestionFeedback(q.id(), isCorrect, q.correctOptionId(), q.explanation()));
-        }
-
-        int totalQuestions = Math.max(1, questions.size());
-        double scorePct = Math.round((correctCount * 1000.0) / totalQuestions) / 10.0;
-        boolean victory = scorePct >= boss.getPassThresholdPct();
-
-        // Grade optional Ambush Critical Hit question
-        boolean ambushTriggered = request.ambushQuestionId() != null && !request.ambushQuestionId().isBlank();
+        int totalQuestions;
+        double scorePct;
+        boolean victory;
+        boolean ambushTriggered = false;
         boolean ambushCorrect = false;
-        if (ambushTriggered) {
-            List<StoredBossQuestion> ambushPool = readQuestions(boss.getAmbushQuestionsJson());
-            StoredBossQuestion ambushQ = ambushPool.stream()
-                    .filter(q -> q.id().equals(request.ambushQuestionId()))
-                    .findFirst()
-                    .orElse(null);
-            if (ambushQ != null) {
-                String chosen = request.ambushSelectedOptionId();
-                ambushCorrect = ambushQ.correctOptionId() != null
-                        && ambushQ.correctOptionId().equalsIgnoreCase(chosen != null ? chosen.trim() : "");
-                feedback.add(new BossQuestionFeedback(ambushQ.id(), ambushCorrect, ambushQ.correctOptionId(), ambushQ.explanation()));
+        List<BossQuestionFeedback> feedback = new ArrayList<>();
+
+        if (request.answerHistory() != null && !request.answerHistory().isEmpty()) {
+            // Deterministic real-time HP combat replay (authoritative server-side verification)
+            Map<String, StoredBossQuestion> normalById = questions.stream()
+                    .filter(q -> q.id() != null)
+                    .collect(Collectors.toMap(StoredBossQuestion::id, Function.identity(), (a, b) -> a));
+            Map<String, StoredBossQuestion> ambushById = ambushPool.stream()
+                    .filter(q -> q.id() != null)
+                    .collect(Collectors.toMap(StoredBossQuestion::id, Function.identity(), (a, b) -> a));
+
+            int heroHp = 100;
+            int bossHp = boss.getMaxHp();
+            int wrongSincePotion = 0;
+            boolean potionReady = false;
+            int hitsRequired = Math.min(BossAuthoringService.HITS_TO_DEFEAT, Math.max(1, questions.size()));
+            int baseHit = Math.max(BossAuthoringService.MIN_BASE_HIT, (int) Math.ceil((double) boss.getMaxHp() / hitsRequired));
+            int answeredCount = 0;
+
+            for (BossAnswerTurn turn : request.answerHistory()) {
+                if (turn == null || turn.questionId() == null) {
+                    continue;
+                }
+                StoredBossQuestion q = turn.ambush()
+                        ? ambushById.get(turn.questionId())
+                        : normalById.get(turn.questionId());
+                if (q == null) {
+                    continue;
+                }
+
+                boolean isCorrect = q.correctOptionId() != null
+                        && turn.optionId() != null
+                        && q.correctOptionId().trim().equalsIgnoreCase(turn.optionId().trim());
+
+                answeredCount++;
+                if (isCorrect) {
+                    correctCount++;
+                }
+                if (turn.ambush()) {
+                    ambushTriggered = true;
+                    if (isCorrect) {
+                        ambushCorrect = true;
+                    }
+                }
+                feedback.add(new BossQuestionFeedback(q.id(), isCorrect, q.correctOptionId(), q.explanation()));
+
+                if (isCorrect) {
+                    if (potionReady) {
+                        // Next right answer after 2 misses grants a Healing Potion instead of damaging the boss
+                        heroHp = Math.min(100, heroHp + BossAuthoringService.POTION_HEAL_AMOUNT);
+                        potionReady = false;
+                        wrongSincePotion = 0;
+                    } else {
+                        int dmg = turn.ambush() ? baseHit * 2 : baseHit;
+                        bossHp = Math.max(0, bossHp - dmg);
+                    }
+                } else {
+                    int pDmg = turn.ambush()
+                            ? BossAuthoringService.AMBUSH_BASE_PLAYER_DAMAGE
+                            : BossAuthoringService.NORMAL_PLAYER_DAMAGE;
+                    heroHp = Math.max(0, heroHp - pDmg);
+                    wrongSincePotion++;
+                    if (wrongSincePotion >= 2) {
+                        potionReady = true;
+                    }
+                }
+
+                if (bossHp <= 0 || heroHp <= 0) {
+                    break;
+                }
+            }
+
+            totalQuestions = Math.max(1, answeredCount);
+            scorePct = Math.round((correctCount * 1000.0) / totalQuestions) / 10.0;
+            victory = bossHp <= 0 || (heroHp > 0 && scorePct >= boss.getPassThresholdPct());
+        } else {
+            for (StoredBossQuestion q : questions) {
+                String chosen = submittedAnswers.get(q.id());
+                boolean isCorrect = q.correctOptionId() != null && q.correctOptionId().equalsIgnoreCase(chosen != null ? chosen.trim() : "");
+                if (isCorrect) {
+                    correctCount++;
+                }
+                feedback.add(new BossQuestionFeedback(q.id(), isCorrect, q.correctOptionId(), q.explanation()));
+            }
+
+            totalQuestions = Math.max(1, questions.size());
+            scorePct = Math.round((correctCount * 1000.0) / totalQuestions) / 10.0;
+            victory = scorePct >= boss.getPassThresholdPct();
+
+            // Grade optional Ambush Critical Hit question
+            ambushTriggered = request.ambushQuestionId() != null && !request.ambushQuestionId().isBlank();
+            if (ambushTriggered) {
+                StoredBossQuestion ambushQ = ambushPool.stream()
+                        .filter(q -> q.id().equals(request.ambushQuestionId()))
+                        .findFirst()
+                        .orElse(null);
+                if (ambushQ != null) {
+                    String chosen = request.ambushSelectedOptionId();
+                    ambushCorrect = ambushQ.correctOptionId() != null
+                            && ambushQ.correctOptionId().equalsIgnoreCase(chosen != null ? chosen.trim() : "");
+                    feedback.add(new BossQuestionFeedback(ambushQ.id(), ambushCorrect, ambushQ.correctOptionId(), ambushQ.explanation()));
+                }
             }
         }
 

@@ -277,17 +277,6 @@ export function ClassroomsPage() {
               >
                 {t('classroom.pageTitle', 'Virtual Classrooms')}
               </h1>
-              <p className="text-sm text-slate-600">
-                {isStaff
-                  ? t(
-                      'classroom.staffSubtitle',
-                      'Schedule live Jitsi Meet sessions, host classes, and track learner attendance.'
-                    )
-                  : t(
-                      'classroom.learnerSubtitle',
-                      'Join live sessions and review your upcoming virtual classes.'
-                    )}
-              </p>
             </div>
           </div>
         </div>
