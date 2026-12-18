@@ -1,12 +1,9 @@
-import { AnimatePresence, motion } from 'framer-motion';
+import { motion } from 'framer-motion';
 import {
   Award,
   CheckCircle2,
   Coins,
   Crown,
-  Flame,
-  Heart,
-  Shield,
   Sparkles,
   Swords,
   Trophy,
@@ -15,7 +12,7 @@ import {
   XCircle,
   Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GameButton } from '../ui/GameButton';
 import { useThemeMode } from '../../context/ThemeModeContext';
@@ -26,6 +23,7 @@ import type {
   BossQuestionView,
   RankTier,
 } from '../../types/gamification';
+import { BattleStage, type BattleFx, type PotionState } from './BattleStage';
 
 interface BossArenaModalProps {
   battle: BossBattleStart;
@@ -46,11 +44,11 @@ const CONFETTI_PIECES = [
   { id: 8, x: 110, y: -48, color: '#60A5FA', delay: 0.06 },
 ];
 
-interface FloatingDamage {
-  id: number;
-  label: string;
-  critical: boolean;
-}
+const HERO_MAX_HP = 100;
+const POTION_HEAL_AMOUNT = 25;
+const COMBO_HEAL_FALLBACK = 10;
+const STRIKE_PAUSE_MS_GAME = 680;
+const STRIKE_PAUSE_MS_CLASSIC = 420;
 
 export function BossArenaModal({
   battle,
@@ -75,16 +73,32 @@ export function BossArenaModal({
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [ambushAnswer, setAmbushAnswer] = useState<string | null>(null);
 
-  // Interactive visual combat telemetry (GAME skin)
+  // Live RPG combat telemetry
+  const [heroHp, setHeroHp] = useState(HERO_MAX_HP);
   const [bossHp, setBossHp] = useState(battle.maxHp);
-  const [bossShakeKey, setBossShakeKey] = useState(0);
   const [combo, setCombo] = useState(0);
-  const [playerHearts, setPlayerHearts] = useState(3);
-  const [floatingDmg, setFloatingDmg] = useState<FloatingDamage[]>([]);
+  const [potionUsed, setPotionUsed] = useState(false);
+  const [battleFx, setBattleFx] = useState<BattleFx | null>(null);
+  const [striking, setStriking] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<BossBattleSubmitResult | null>(null);
+
+  const fxSeqRef = useRef(0);
+  const advanceTimerRef = useRef<number | null>(null);
+  const unmountedRef = useRef(false);
+
+  useEffect(() => {
+    unmountedRef.current = false;
+    return () => {
+      unmountedRef.current = true;
+      if (advanceTimerRef.current !== null) {
+        window.clearTimeout(advanceTimerRef.current);
+        advanceTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const currentQuestion = allQuestions[stepIndex];
   const isAmbushStep = Boolean(currentQuestion?.ambushCritical);
@@ -97,7 +111,7 @@ export function BossArenaModal({
     : null;
 
   const handleSelectOption = (optionId: string) => {
-    if (!currentQuestion || submitting || result) return;
+    if (!currentQuestion || submitting || striking || result) return;
     if (isAmbushStep) {
       setAmbushAnswer(optionId);
     } else {
@@ -105,38 +119,104 @@ export function BossArenaModal({
     }
   };
 
-  const triggerHitAnimation = (isCritical: boolean) => {
-    const nextCombo = combo + 1;
-    setCombo(nextCombo);
-    const baseHit = Math.max(15, Math.round(battle.maxHp / Math.max(1, battle.questions.length)));
-    const dmg = isCritical ? baseHit * 2 : baseHit;
-    setBossHp((prev) => Math.max(0, prev - dmg));
-    setBossShakeKey((k) => k + 1);
-
-    const id = Date.now() + Math.random();
-    setFloatingDmg((prev) => [
-      ...prev.slice(-3),
-      { id, label: isCritical ? `-${dmg} CRIT x2!` : `-${dmg} HP`, critical: isCritical },
-    ]);
-    window.setTimeout(() => {
-      setFloatingDmg((prev) => prev.filter((d) => d.id !== id));
-    }, 950);
+  const handleUsePotion = () => {
+    if (!isGameSkin || potionUsed || result || striking || submitting) return;
+    setPotionUsed(true);
+    setHeroHp((prev) => Math.min(HERO_MAX_HP, prev + POTION_HEAL_AMOUNT));
+    fxSeqRef.current += 1;
+    setBattleFx({
+      id: fxSeqRef.current,
+      type: 'potion',
+      heal: POTION_HEAL_AMOUNT,
+    });
   };
 
   const handleNextOrSubmit = async () => {
-    if (!currentQuestion || !selectedForCurrent) return;
+    if (!currentQuestion || !selectedForCurrent || submitting || striking) return;
 
-    if (isGameSkin) {
-      triggerHitAnimation(isAmbushStep);
+    setStriking(true);
+    setError(null);
+
+    const baseHit = Math.max(15, Math.round(battle.maxHp / Math.max(1, battle.questions.length)));
+    const fallbackBossDamage = isAmbushStep ? baseHit * 2 : baseHit;
+
+    // Live strike evaluation with graceful fallback so offline/error never blocks battle completion
+    let strike = {
+      correct: true,
+      bossDamage: fallbackBossDamage,
+      playerDamage: 0,
+      healAmount: 0,
+    };
+
+    try {
+      const checkRes = await gamificationApi.checkBossStrike(battle.bossId, {
+        questionId: currentQuestion.id,
+        optionId: selectedForCurrent,
+        ambush: isAmbushStep,
+      });
+      if (checkRes && typeof checkRes.correct === 'boolean') {
+        strike = {
+          correct: checkRes.correct,
+          bossDamage: checkRes.bossDamage > 0 ? checkRes.bossDamage : fallbackBossDamage,
+          playerDamage: checkRes.playerDamage > 0 ? checkRes.playerDamage : 22,
+          healAmount: Math.max(0, checkRes.healAmount ?? 0),
+        };
+      }
+    } catch {
+      // Fallback optimistic strike
     }
+
+    if (unmountedRef.current) return;
+
+    if (strike.correct) {
+      const nextCombo = combo + 1;
+      setCombo(nextCombo);
+      const dmg = strike.bossDamage;
+      const heal = strike.healAmount > 0 ? strike.healAmount : nextCombo >= 2 ? COMBO_HEAL_FALLBACK : 0;
+
+      setBossHp((prev) => Math.max(0, prev - dmg));
+      if (heal > 0) {
+        setHeroHp((prev) => Math.min(HERO_MAX_HP, prev + heal));
+      }
+
+      fxSeqRef.current += 1;
+      setBattleFx({
+        id: fxSeqRef.current,
+        type: 'heroStrike',
+        damage: dmg,
+        critical: isAmbushStep,
+        heal: heal > 0 ? heal : undefined,
+      });
+    } else {
+      setCombo(0);
+      const pDmg = strike.playerDamage > 0 ? strike.playerDamage : 22;
+      setHeroHp((prev) => Math.max(5, prev - pDmg));
+
+      fxSeqRef.current += 1;
+      setBattleFx({
+        id: fxSeqRef.current,
+        type: 'bossStrike',
+        damage: pDmg,
+      });
+    }
+
+    // Pause briefly so the learner sees the full strike/heal/counterattack animation
+    await new Promise<void>((resolve) => {
+      advanceTimerRef.current = window.setTimeout(() => {
+        advanceTimerRef.current = null;
+        resolve();
+      }, isGameSkin ? STRIKE_PAUSE_MS_GAME : STRIKE_PAUSE_MS_CLASSIC);
+    });
+
+    if (unmountedRef.current) return;
 
     if (stepIndex < totalSteps - 1) {
       setStepIndex((i) => i + 1);
+      setStriking(false);
       return;
     }
 
     setSubmitting(true);
-    setError(null);
     try {
       const submitRes = await gamificationApi.submitBossBattle(battle.bossId, {
         answers,
@@ -144,26 +224,40 @@ export function BossArenaModal({
         ambushSelectedOptionId: ambushAnswer,
       });
 
+      if (unmountedRef.current) return;
+
       if (isGameSkin) {
         if (submitRes.victory) {
           setBossHp(0);
         } else {
-          const missed = submitRes.totalQuestions - submitRes.correctCount;
-          setPlayerHearts(Math.max(0, 3 - missed));
-          setBossHp(Math.max(20, Math.round((battle.maxHp * (100 - submitRes.scorePercentage)) / 100)));
+          setBossHp((prev) =>
+            Math.max(prev, Math.max(15, Math.round((battle.maxHp * (100 - submitRes.scorePercentage)) / 100)))
+          );
+          setHeroHp((prev) => Math.min(prev, 10));
         }
       }
 
       setResult(submitRes);
       onCompleted(submitRes);
     } catch {
-      setError(t('boss.submitError'));
+      if (!unmountedRef.current) {
+        setError(t('boss.submitError'));
+      }
     } finally {
-      setSubmitting(false);
+      if (!unmountedRef.current) {
+        setSubmitting(false);
+        setStriking(false);
+      }
     }
   };
 
-  const hpPct = Math.max(0, Math.min(100, Math.round((bossHp / Math.max(1, battle.maxHp)) * 100)));
+  const battleOutcome = result ? (result.victory ? 'victory' : 'defeat') : null;
+  const potionState: PotionState = potionUsed
+    ? 'used'
+    : result || striking || submitting
+      ? 'disabled'
+      : 'ready';
+  const busy = submitting || striking;
   const leveledUp = Boolean(
     result?.victory &&
       previousLevel !== undefined &&
@@ -307,23 +401,20 @@ export function BossArenaModal({
             </div>
           ) : (
             <div className="mt-5 space-y-5">
-              {/* Clean progress bar */}
-              <div>
-                <div className="mb-1.5 flex justify-between text-xs font-medium text-slate-600">
-                  <span>
-                    {t('boss.questionCounter', { current: stepIndex + 1, total: totalSteps })}
-                  </span>
-                  {isAmbushStep && (
-                    <span className="font-semibold text-amber-700">{t('boss.classicBonusQuestion')}</span>
-                  )}
-                </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
-                  <div
-                    style={{ width: `${Math.round(((stepIndex + 1) / totalSteps) * 100)}%` }}
-                    className="h-full bg-[#0056D2] transition-all"
-                  />
-                </div>
-              </div>
+              {/* Clean animated progress & feedback bar */}
+              <BattleStage
+                battle={battle}
+                isGameSkin={false}
+                heroHp={heroHp}
+                heroMaxHp={HERO_MAX_HP}
+                bossHp={bossHp}
+                combo={combo}
+                fx={battleFx}
+                outcome={battleOutcome}
+                stepIndex={stepIndex}
+                totalSteps={totalSteps}
+                isAmbushStep={isAmbushStep}
+              />
 
               {currentQuestion && (
                 <div className="space-y-3">
@@ -364,7 +455,7 @@ export function BossArenaModal({
                 <GameButton
                   type="button"
                   variant="nav"
-                  disabled={!selectedForCurrent || submitting}
+                  disabled={!selectedForCurrent || busy}
                   onClick={() => void handleNextOrSubmit()}
                 >
                   {submitting
@@ -397,123 +488,54 @@ export function BossArenaModal({
         animate={{ opacity: 1, scale: 1, y: 0 }}
         className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border-4 border-amber-300 bg-[#FFFDF7] shadow-2xl"
       >
-        {/* Top Animated Boss Card & HP Bar */}
-        <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 p-5 text-white">
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label={t('boss.close')}
-            className="absolute right-4 top-4 z-20 rounded-xl bg-white/10 p-1.5 text-white/80 hover:bg-white/20"
-          >
-            <X className="h-4 w-4" />
-          </button>
-
-          <div className="flex flex-wrap items-center gap-4">
-            {/* Boss Avatar with Hit-Shake Animation */}
-            <motion.div
-              key={bossShakeKey}
-              animate={
-                bossShakeKey > 0
-                  ? { x: [0, -10, 10, -7, 7, 0], rotate: [0, -5, 5, -2, 0] }
-                  : { y: [0, -4, 0] }
-              }
-              transition={
-                bossShakeKey > 0
-                  ? { duration: 0.4 }
-                  : { repeat: Infinity, duration: 2.6, ease: 'easeInOut' }
-              }
-              className="relative flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl border-2 border-amber-300/80 bg-gradient-to-br from-rose-500/40 via-purple-600/40 to-amber-500/30 text-4xl shadow-lg"
-            >
-              <span aria-hidden="true">{battle.avatarEmoji}</span>
-              {battle.bossType === 'FINAL_BOSS' && (
-                <Crown className="absolute -top-3 h-6 w-6 text-amber-300 drop-shadow" />
-              )}
-            </motion.div>
-
-            <div className="min-w-0 flex-1 space-y-2">
+        {/* Top Animated RPG Battle Arena */}
+        <div className="relative overflow-hidden bg-gradient-to-br from-slate-900 via-indigo-950 to-violet-950 p-4 text-white">
+          <div className="mb-3 flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/30 px-2.5 py-0.5 font-display text-[11px] font-bold text-rose-200">
                   <Swords className="h-3 w-3" />
                   {battle.bossType === 'FINAL_BOSS' ? t('boss.finalBossBadge') : t('boss.chapterBossBadge')}
                 </span>
-                {combo >= 2 && (
-                  <motion.span
-                    initial={{ scale: 0.7 }}
-                    animate={{ scale: 1 }}
-                    className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-2.5 py-0.5 font-display text-[11px] font-extrabold text-amber-950"
-                  >
-                    <Flame className="h-3 w-3" />
-                    {t('boss.comboStreak', { count: combo })}
-                  </motion.span>
-                )}
+                <span className="font-mono text-[11px] font-bold text-amber-200">
+                  +{battle.xpReward} XP
+                  {battle.remainingUncompletedLessons > 0 ? ` (+${battle.fastTrackBonusXp} Skip Bonus)` : ''}
+                </span>
               </div>
-
-              <div>
-                <h2 className="font-display text-xl font-bold leading-tight">{battle.title}</h2>
-                {battle.subtitle && <p className="text-xs text-indigo-200">{battle.subtitle}</p>}
-              </div>
-
-              {/* Boss HP Bar */}
-              <div className="relative">
-                <div className="mb-1 flex justify-between text-[11px] font-bold text-rose-200">
-                  <span>BOSS HP</span>
-                  <span className="font-mono">
-                    {bossHp} / {battle.maxHp}
-                  </span>
-                </div>
-                <div className="h-3.5 w-full overflow-hidden rounded-full border border-rose-300/40 bg-slate-950/80">
-                  <motion.div
-                    animate={{ width: `${hpPct}%` }}
-                    transition={{ duration: 0.35, ease: 'easeOut' }}
-                    className="h-full rounded-full bg-gradient-to-r from-rose-600 via-rose-500 to-amber-400"
-                  />
-                </div>
-
-                {/* Floating Damage Numbers */}
-                <AnimatePresence>
-                  {floatingDmg.map((dmg) => (
-                    <motion.span
-                      key={dmg.id}
-                      initial={{ opacity: 1, y: 0, scale: 0.9 }}
-                      animate={{ opacity: 0, y: -36, scale: dmg.critical ? 1.35 : 1.1 }}
-                      exit={{ opacity: 0 }}
-                      transition={{ duration: 0.85 }}
-                      className={`pointer-events-none absolute right-2 top-0 font-display text-sm font-extrabold drop-shadow ${
-                        dmg.critical ? 'text-amber-300' : 'text-rose-300'
-                      }`}
-                    >
-                      {dmg.label}
-                    </motion.span>
-                  ))}
-                </AnimatePresence>
-              </div>
+              <h2 className="mt-1 truncate font-display text-lg font-bold leading-tight">{battle.title}</h2>
+              {battle.subtitle && <p className="truncate text-xs text-indigo-200">{battle.subtitle}</p>}
             </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label={t('boss.close')}
+              className="shrink-0 rounded-xl bg-white/10 p-1.5 text-white/80 transition hover:bg-white/20"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
 
-          {/* Player Shield / Hearts Bar */}
-          <div className="mt-4 flex items-center justify-between rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2 text-xs">
-            <div className="flex items-center gap-1.5 font-display font-bold text-sky-200">
-              <Shield className="h-4 w-4 text-sky-300" />
-              <span>{t('boss.playerShield')}</span>
-              <div className="ml-1 flex items-center gap-1">
-                {[1, 2, 3].map((h) => (
-                  <Heart
-                    key={h}
-                    className={`h-4 w-4 ${
-                      h <= playerHearts ? 'fill-rose-400 text-rose-400' : 'text-white/25'
-                    }`}
-                  />
-                ))}
-              </div>
-            </div>
-            <span className="font-mono text-[11px] font-bold text-amber-200">
-              +{battle.xpReward} XP {battle.remainingUncompletedLessons > 0 ? `(+${battle.fastTrackBonusXp} Skip Bonus)` : ''}
-            </span>
-          </div>
+          <BattleStage
+            battle={battle}
+            isGameSkin
+            heroHp={heroHp}
+            heroMaxHp={HERO_MAX_HP}
+            bossHp={bossHp}
+            combo={combo}
+            fx={battleFx}
+            outcome={battleOutcome}
+            stepIndex={stepIndex}
+            totalSteps={totalSteps}
+            isAmbushStep={isAmbushStep}
+            potionState={potionState}
+            potionHeal={POTION_HEAL_AMOUNT}
+            onUsePotion={handleUsePotion}
+          />
         </div>
 
         {/* Body: Victory Chest Modal OR Active Question Combat */}
-        <div className="p-6">
+        <div className="p-5">
           {result ? (
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
@@ -743,16 +765,18 @@ export function BossArenaModal({
                   type="button"
                   variant={isAmbushStep ? 'reward' : 'play'}
                   size="md"
-                  disabled={!selectedForCurrent || submitting}
+                  disabled={!selectedForCurrent || busy}
                   onClick={() => void handleNextOrSubmit()}
                 >
                   <Swords className="h-4 w-4" />
                   <span>
                     {submitting
                       ? t('boss.submitting')
-                      : stepIndex < totalSteps - 1
-                        ? t('boss.strikeNext')
-                        : t('boss.finalStrike')}
+                      : striking
+                        ? t('boss.striking', 'Striking...')
+                        : stepIndex < totalSteps - 1
+                          ? t('boss.strikeNext')
+                          : t('boss.finalStrike')}
                   </span>
                 </GameButton>
               </div>

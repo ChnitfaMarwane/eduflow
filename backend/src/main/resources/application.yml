@@ -6,6 +6,10 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
   jpa:
     open-in-view: false
     hibernate:
@@ -80,3 +84,7 @@ eduflow:
     public-url: ${APP_PUBLIC_URL:http://localhost:5173}
   certificate:
     signing-secret: ${CERTIFICATE_SIGNING_SECRET:${JWT_SECRET:dev-only-replace-with-at-least-64-byte-base64-secret-key-for-hs256-eduflow}}
+  ai:
+    api-url: ${EDUFLOW_AI_API_URL:}
+    api-key: ${EDUFLOW_AI_API_KEY:}
+    model: ${EDUFLOW_AI_MODEL:gpt-4o-mini}

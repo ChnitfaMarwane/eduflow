@@ -107,4 +107,17 @@ export const gamificationApi = {
       body: JSON.stringify(payload),
     });
   },
+
+  checkBossStrike(
+    bossId: string,
+    payload: { questionId: string; optionId: string; ambush: boolean }
+  ): Promise<{ correct: boolean; bossDamage: number; playerDamage: number; healAmount: number }> {
+    return apiRequest<{ correct: boolean; bossDamage: number; playerDamage: number; healAmount: number }>(
+      `/api/v1/gamification/bosses/${bossId}/check-strike`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  },
 };
