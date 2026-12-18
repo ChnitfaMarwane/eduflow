@@ -1,7 +1,6 @@
 package com.eduflow.common.seed;
 
 import com.eduflow.auth.domain.Establishment;
-import com.eduflow.auth.domain.Role;
 import com.eduflow.auth.domain.StudentGroup;
 import com.eduflow.auth.domain.User;
 import com.eduflow.auth.repository.EstablishmentRepository;
@@ -38,12 +37,10 @@ import com.eduflow.gamification.service.LeaderboardService;
 import com.eduflow.gamification.service.PlayerProfileService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.core.annotation.Order;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
@@ -67,9 +64,6 @@ import java.util.UUID;
 public class Phase3DevDataSeeder implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(Phase3DevDataSeeder.class);
-    private static final long LEGEND_XP = 99_999L;
-    private static final String MESSI_EMAIL = "messi@legends.eduflow.dev";
-    private static final String RONALDO_EMAIL = "ronaldo@legends.eduflow.dev";
 
     private final EstablishmentRepository establishmentRepository;
     private final UserRepository userRepository;
@@ -84,9 +78,7 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
     private final CourseXpRepository courseXpRepository;
     private final LeaderboardService leaderboardService;
     private final CurriculumJsonCodec jsonCodec;
-    private final PasswordEncoder passwordEncoder;
     private final ObjectMapper objectMapper;
-    private final boolean funLeaderboardLegends;
 
     public Phase3DevDataSeeder(
             EstablishmentRepository establishmentRepository,
@@ -102,9 +94,7 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
             CourseXpRepository courseXpRepository,
             LeaderboardService leaderboardService,
             CurriculumJsonCodec jsonCodec,
-            PasswordEncoder passwordEncoder,
-            ObjectMapper objectMapper,
-            @Value("${eduflow.dev.fun-leaderboard-legends:false}") boolean funLeaderboardLegends
+            ObjectMapper objectMapper
     ) {
         this.establishmentRepository = establishmentRepository;
         this.userRepository = userRepository;
@@ -119,9 +109,7 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
         this.courseXpRepository = courseXpRepository;
         this.leaderboardService = leaderboardService;
         this.jsonCodec = jsonCodec;
-        this.passwordEncoder = passwordEncoder;
         this.objectMapper = objectMapper;
-        this.funLeaderboardLegends = funLeaderboardLegends;
     }
 
     @Override
@@ -132,7 +120,7 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
             return;
         }
 
-        User advancedLearner = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "test@test.com").orElse(null);
+        User advancedLearner = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner@eduflow.dev").orElse(null);
         User freshLearner = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "fresh@eduflow.dev").orElse(null);
         User instructor = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "instructor@eduflow.dev").orElse(null);
         User manager = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "manager@eduflow.dev").orElse(null);
@@ -141,58 +129,24 @@ public class Phase3DevDataSeeder implements ApplicationRunner {
         }
 
         seedPlayerProfiles(mainEst.getId(), advancedLearner, freshLearner, instructor, manager);
-        reconcileFunLeaderboardLegends(mainEst.getId());
+        cleanupLegacyDevAccounts(mainEst.getId());
         seedPlSqlMasteryCourse(mainEst.getId());
         seedBossesForExistingCourses(mainEst.getId());
         upgradeSeededBossQuestionPools(mainEst.getId());
         seedInitialCourseXp(mainEst.getId(), advancedLearner);
     }
 
-    private void reconcileFunLeaderboardLegends(UUID estId) {
-        if (!funLeaderboardLegends) {
-            removeLegendIfPresent(estId, MESSI_EMAIL);
-            removeLegendIfPresent(estId, RONALDO_EMAIL);
-            return;
-        }
-        String encoded = passwordEncoder.encode(DevDataSeeder.DEV_PASSWORD);
-        seedLegend(estId, MESSI_EMAIL, "Lionel Messi", "legend-10", encoded);
-        seedLegend(estId, RONALDO_EMAIL, "Cristiano Ronaldo", "legend-7", encoded);
+    private void cleanupLegacyDevAccounts(UUID estId) {
+        removeUserIfPresent(estId, "messi@legends.eduflow.dev");
+        removeUserIfPresent(estId, "ronaldo@legends.eduflow.dev");
+        removeUserIfPresent(estId, "test@test.com");
     }
 
-    private void seedLegend(UUID estId, String email, String fullName, String avatarId, String passwordHash) {
-        User legend = userRepository.findByEstablishmentIdAndEmailIgnoreCase(estId, email).orElseGet(() -> {
-            User u = new User();
-            u.setEstablishmentId(estId);
-            u.setEmail(email);
-            u.setFullName(fullName);
-            u.setRole(Role.LEARNER);
-            u.setPreferredLanguage("en");
-            u.setPasswordHash(passwordHash);
-            u.setActive(true);
-            return userRepository.save(u);
-        });
-        PlayerProfile profile = profileRepository.findByUserId(legend.getId()).orElseGet(() -> {
-            PlayerProfile p = new PlayerProfile();
-            p.setEstablishmentId(estId);
-            p.setUserId(legend.getId());
-            p.setUiSkin(UiSkin.GAME);
-            return p;
-        });
-        profile.setXp(LEGEND_XP);
-        profile.setLevel(PlayerProfileService.calculateLevel(LEGEND_XP));
-        profile.setRankTier(RankTier.DIAMOND);
-        profile.setAvatarId(avatarId);
-        profile.setCoins(9999);
-        profile.setBadgesJson(objectMapper.writeValueAsString(List.of("GOAT_LEGEND", "SEVEN_DAY_CHAMPION")));
-        profileRepository.save(profile);
-        leaderboardService.updateScore(estId, legend.getId(), LEGEND_XP, RankTier.DIAMOND);
-    }
-
-    private void removeLegendIfPresent(UUID estId, String email) {
-        userRepository.findByEstablishmentIdAndEmailIgnoreCase(estId, email).ifPresent(legend -> {
-            leaderboardService.removeFromGlobalLeaderboard(legend.getId());
-            profileRepository.findByUserId(legend.getId()).ifPresent(profileRepository::delete);
-            userRepository.delete(legend);
+    private void removeUserIfPresent(UUID estId, String email) {
+        userRepository.findByEstablishmentIdAndEmailIgnoreCase(estId, email).ifPresent(user -> {
+            leaderboardService.removeFromGlobalLeaderboard(user.getId());
+            profileRepository.findByUserId(user.getId()).ifPresent(profileRepository::delete);
+            userRepository.delete(user);
         });
     }
 

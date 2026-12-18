@@ -27,10 +27,6 @@ springdoc:
   swagger-ui:
     enabled: false
 
-eduflow:
-  dev:
-    fun-leaderboard-legends: false
-
 logging:
   level:
     root: WARN

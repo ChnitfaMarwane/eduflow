@@ -119,7 +119,7 @@ public class Phase2DevDataSeeder implements ApplicationRunner {
         Course cs102 = courseRepository.findTopByEstablishmentIdAndStableKeyOrderByVersionNumberDesc(mainEst.getId(), "SQL101").orElse(null);
         User instructor = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "instructor@eduflow.dev").orElse(null);
         User proctor = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "proctor@eduflow.dev").orElse(null);
-        User learner2 = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "test@test.com").orElse(null);
+        User learner2 = userRepository.findByEstablishmentIdAndEmailIgnoreCase(mainEst.getId(), "learner@eduflow.dev").orElse(null);
 
         if (cs101 == null || cs102 == null || instructor == null) {
             log.warn("Skipping Phase 2 seed: Phase 1 base courses or instructor missing.");

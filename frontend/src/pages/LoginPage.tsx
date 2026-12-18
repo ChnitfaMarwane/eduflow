@@ -10,6 +10,11 @@ import { useThemeMode } from '../context/ThemeModeContext';
 import type { SupportedLanguage } from '../i18n/i18n';
 import { ApiError } from '../services/apiClient';
 
+const DEFAULT_CREDENTIALS = {
+  student: { email: 'learner@eduflow.dev', password: 'EduFlow2026!' },
+  professor: { email: 'instructor@eduflow.dev', password: 'EduFlow2026!' },
+} as const;
+
 export function LoginPage() {
   const { t, i18n } = useTranslation();
   const { isGameSkin } = useThemeMode();
@@ -17,8 +22,8 @@ export function LoginPage() {
 
   const [portalRole, setPortalRole] = useState<'student' | 'professor'>('student');
   const [cloudPhase, setCloudPhase] = useState<CloudPhase>('closed');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const [email, setEmail] = useState<string>(DEFAULT_CREDENTIALS.student.email);
+  const [password, setPassword] = useState<string>(DEFAULT_CREDENTIALS.student.password);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -41,7 +46,12 @@ export function LoginPage() {
     setError(null);
     setCloudPhase('closed');
     window.setTimeout(() => {
-      setPortalRole((prev) => (prev === 'student' ? 'professor' : 'student'));
+      setPortalRole((prev) => {
+        const next = prev === 'student' ? 'professor' : 'student';
+        setEmail(DEFAULT_CREDENTIALS[next].email);
+        setPassword(DEFAULT_CREDENTIALS[next].password);
+        return next;
+      });
       setCloudPhase('open');
     }, 520);
   };
@@ -226,6 +236,10 @@ export function LoginPage() {
             <KeyRound className="h-4 w-4" aria-hidden="true" />
             <span>{submitting ? t('auth.signingIn') : t('auth.signInButton')}</span>
           </GameButton>
+
+          <p className="text-center font-mono text-[11px] text-slate-400">
+            {DEFAULT_CREDENTIALS[portalRole].email} · {DEFAULT_CREDENTIALS[portalRole].password}
+          </p>
         </form>
 
         {/* Professor / Student Cloud-Sweep Portal Switch */}
