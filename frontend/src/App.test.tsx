@@ -192,7 +192,9 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
     expect(document.documentElement.lang).toBe('en');
     expect(document.documentElement.dir).toBe('ltr');
     expect(document.documentElement.getAttribute('data-ui-skin')).toBe('game');
-    expect(await screen.findByText('Student Adventure Portal')).toBeInTheDocument();
+    expect(await screen.findByTestId('portal-heading')).toHaveTextContent('EduFlow');
+    expect(screen.queryByTestId('professor-subtitle')).not.toBeInTheDocument();
+    expect(screen.queryByText(/EduFlow2026!/)).not.toBeInTheDocument();
 
     // No Academic/Game toggle in navbar
     expect(screen.queryByTestId('theme-mode-toggle')).not.toBeInTheDocument();
@@ -201,18 +203,21 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
     await user.click(screen.getByTestId('language-switcher'));
     expect(document.documentElement.lang).toBe('fr');
     expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('fr');
-    expect(screen.getByText('Portail Aventure Étudiant')).toBeInTheDocument();
+    expect(screen.getByTestId('portal-heading')).toHaveTextContent('EduFlow');
+    expect(screen.queryByTestId('professor-subtitle')).not.toBeInTheDocument();
     expect(screen.getByText('Je suis professeur')).toBeInTheDocument();
 
     // Sweep clouds to Professor Portal
     await user.click(screen.getByTestId('portal-role-switch'));
     await waitFor(
       () => {
-        expect(screen.getByText('Portail Commandement Professeur')).toBeInTheDocument();
+        expect(screen.getByTestId('professor-subtitle')).toHaveTextContent('Professeur');
       },
       { timeout: 1500 }
     );
+    expect(screen.getByTestId('portal-heading')).toHaveTextContent('EduFlow');
     expect(screen.getByText('Je suis étudiant')).toBeInTheDocument();
+    expect(screen.queryByText(/instructor@eduflow\.dev · EduFlow2026!/)).not.toBeInTheDocument();
   });
 
   it('switches between GAME and CLASSIC skins from Settings without hiding XP/Rank', async () => {

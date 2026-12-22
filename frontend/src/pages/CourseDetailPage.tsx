@@ -6,6 +6,7 @@ import { AdventureCourseMap } from '../components/game/AdventureCourseMap';
 import { BossArenaModal } from '../components/game/BossArenaModal';
 import { QuickRecapModal } from '../components/game/QuickRecapModal';
 import { LessonResourceViewer, ResourceUploadDropzone } from '../features/content';
+import { CloudTransition, type CloudPhase } from '../components/ui/CloudTransition';
 import { GameCard } from '../components/ui/GameCard';
 import { useAuth } from '../context/AuthContext';
 import { useGamification } from '../context/GamificationContext';
@@ -42,6 +43,13 @@ export function CourseDetailPage() {
   } | null>(null);
   const [newlyUnlockedModuleId, setNewlyUnlockedModuleId] = useState<string | null>(null);
   const [showRecap, setShowRecap] = useState(false);
+  const [worldCloudPhase, setWorldCloudPhase] = useState<CloudPhase>('closed');
+
+  useEffect(() => {
+    setWorldCloudPhase('closed');
+    const timer = window.setTimeout(() => setWorldCloudPhase('open'), 120);
+    return () => window.clearTimeout(timer);
+  }, [courseId]);
 
   const loadCourseLeaderboard = useCallback(async () => {
     if (!courseId) return;
@@ -152,6 +160,7 @@ export function CourseDetailPage() {
 
   return (
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-7 sm:px-6">
+      {isGameSkin && <CloudTransition phase={worldCloudPhase} accent="student" />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link to="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:underline">
           <ArrowLeft className="h-4 w-4" />

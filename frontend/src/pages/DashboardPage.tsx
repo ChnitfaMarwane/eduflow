@@ -585,8 +585,11 @@ export function DashboardPage() {
         </div>
       </motion.section>
 
+      {/* Real-Time Global League, 7-Day Rolling Daily Rewards + 1h Active Time Chest & Daily Quests (LEARNER ONLY) */}
+      {isLearner && <GameWidgetsPanel onOpenQuickRecap={() => setShowRecap(true)} />}
+
       {/* Focused Tabbed Course Workspace */}
-      <section className="space-y-4">
+      <section data-testid="dashboard-courses-section" className="space-y-4">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex flex-wrap items-center gap-3">
             <h2 className="text-lg font-bold tracking-tight sm:text-xl">
@@ -1104,9 +1107,6 @@ export function DashboardPage() {
           </p>
         )}
       </GameCard>
-
-      {/* Real-Time Global League, 7-Day Rolling Daily Rewards + 1h Active Time Chest & Daily Quests (LEARNER ONLY) */}
-      {isLearner && <GameWidgetsPanel onOpenQuickRecap={() => setShowRecap(true)} />}
 
       {/* Live & Upcoming Virtual Classrooms */}
       <LiveClassesWidget />

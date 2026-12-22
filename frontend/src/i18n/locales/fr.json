@@ -61,6 +61,7 @@
   "auth": {
     "studentPortalTitle": "Portail Aventure Étudiant",
     "professorPortalTitle": "Portail Commandement Professeur",
+    "professorLabel": "Professeur",
     "imAProfessor": "Je suis professeur",
     "imAStudent": "Je suis étudiant",
     "devQuickAccess": "Comptes Démo Rapides",

@@ -22,6 +22,7 @@ import { useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../../context/AuthContext';
+import { useCloudTransition } from '../../context/CloudTransitionContext';
 import { useGamification } from '../../context/GamificationContext';
 import { useThemeMode } from '../../context/ThemeModeContext';
 import type { SupportedLanguage } from '../../i18n/i18n';
@@ -44,6 +45,7 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
   const { t, i18n } = useTranslation();
   const { isGameSkin } = useThemeMode();
   const { user, logout, syncLanguagePreference } = useAuth();
+  const { triggerWarpOutAndRun } = useCloudTransition();
   const { profile, rewardsStatus } = useGamification();
   const location = useLocation();
   const [dailyModalOpen, setDailyModalOpen] = useState(false);
@@ -52,6 +54,11 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
   const isLearner = user?.role === 'LEARNER';
   const canManage =
     user?.role === 'INSTRUCTOR' || user?.role === 'PEDAGOGICAL_MANAGER' || user?.role === 'ADMIN';
+
+  const handleLogout = () => {
+    const accent = isLearner ? 'student' : 'professor';
+    void triggerWarpOutAndRun(logout, accent);
+  };
 
   const handleLanguageSwitch = () => {
     const nextLang: SupportedLanguage = currentLang === 'en' ? 'fr' : 'en';
@@ -136,21 +143,21 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
     return (
       <div className="relative flex min-h-screen flex-col">
         <AnimatedBackdrop variant="global" accent="game" />
-        {/* Persistent Top Adventure HUD */}
-        <header className="sticky top-0 z-40 border-b-4 border-sky-800/80 bg-gradient-to-r from-[#1E3A8A] via-[#1D4ED8] to-[#0369A1] text-white shadow-lg">
+        {/* Clean Tactile Daylight Adventure Top Bar */}
+        <header className="sticky top-0 z-40 border-b-2 border-slate-200 bg-white/95 text-slate-800 shadow-[0_3px_0_rgba(148,163,184,0.2)] backdrop-blur-md">
           <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-2.5 sm:px-6 lg:px-8">
             {/* Left: Learner Avatar+Level+XP+Rank OR Clean Staff Identity */}
             <div className="flex items-center gap-3">
               <Link to="/" className="group flex items-center gap-2.5">
                 <div className="relative">
-                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-400 via-orange-400 to-rose-500 font-display text-sm font-bold text-white shadow-md">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-sky-300 bg-gradient-to-br from-sky-400 to-indigo-500 font-display text-sm font-bold text-white shadow-sm">
                     {initials}
                   </div>
                   {isLearner && (
                     <span
                       title={`Level ${playerLevel}`}
                       data-testid="hud-level-shield"
-                      className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-emerald-500 font-display text-[10px] font-bold text-white shadow"
+                      className="absolute -bottom-1.5 -right-1.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-[#58CC02] font-display text-[10px] font-bold text-white shadow"
                     >
                       {playerLevel}
                     </span>
@@ -159,16 +166,16 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
 
                 <div className="hidden sm:block">
                   <div className="flex items-center gap-2">
-                    <span className="font-display text-sm font-bold leading-none">
+                    <span className="font-display text-sm font-bold leading-none text-slate-900">
                       {user?.fullName}
                     </span>
                     {isLearner ? (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/60 bg-amber-400/20 px-2 py-0.5 text-[10px] font-extrabold text-amber-200">
-                        <Award className="h-3 w-3" />
+                      <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                        <Award className="h-3 w-3 text-amber-500" />
                         {rankLabel}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded-full border border-sky-200/50 bg-white/15 px-2 py-0.5 text-[10px] font-bold text-sky-100">
+                      <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-bold text-indigo-700">
                         <Shield className="h-3 w-3" />
                         {user ? t(`roles.${user.role}`) : ''}
                       </span>
@@ -178,20 +185,20 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
                   {isLearner ? (
                     /* Animated XP Bar (LEARNER only) */
                     <div className="mt-1.5 flex items-center gap-2" data-testid="hud-xp-bar">
-                      <div className="h-2.5 w-32 overflow-hidden rounded-full border border-sky-200/40 bg-sky-950/70">
+                      <div className="h-2.5 w-32 overflow-hidden rounded-full border border-slate-200 bg-slate-100">
                         <motion.div
                           initial={{ width: 0 }}
                           animate={{ width: `${xpPercent}%` }}
                           transition={{ duration: 0.7, ease: 'easeOut' }}
-                          className="h-full rounded-full bg-gradient-to-r from-amber-300 via-yellow-400 to-emerald-400"
+                          className="h-full rounded-full bg-gradient-to-r from-[#FFC800] via-amber-400 to-[#58CC02]"
                         />
                       </div>
-                      <span className="font-mono text-[10px] font-bold text-sky-100">
+                      <span className="font-mono text-[10px] font-bold text-slate-600">
                         {currentXp}/{nextLevelXp} XP
                       </span>
                     </div>
                   ) : (
-                    <p className="mt-0.5 text-[11px] font-medium text-sky-100/85">
+                    <p className="mt-0.5 text-[11px] font-medium text-slate-500">
                       {user?.establishmentName}
                     </p>
                   )}
@@ -210,11 +217,11 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
                     to={item.to}
                     className={
                       active
-                        ? 'inline-flex items-center gap-1.5 rounded-xl border-b-4 border-amber-600 bg-gradient-to-b from-amber-300 to-amber-400 px-3 py-1.5 font-display text-xs font-bold text-amber-950 shadow'
-                        : 'inline-flex items-center gap-1.5 rounded-xl border-b-4 border-sky-900/70 bg-sky-900/40 px-3 py-1.5 font-display text-xs font-semibold text-sky-100 transition hover:bg-sky-800/70 hover:text-white active:translate-y-0.5'
+                        ? 'inline-flex items-center gap-1.5 rounded-2xl border-2 border-sky-400 border-b-4 border-b-sky-500 bg-sky-50 px-3 py-1.5 font-display text-xs font-bold text-sky-700'
+                        : 'inline-flex items-center gap-1.5 rounded-2xl border-2 border-transparent px-3 py-1.5 font-display text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 active:translate-y-0.5'
                     }
                   >
-                    <Icon className="h-4 w-4" aria-hidden="true" />
+                    <Icon className={`h-4 w-4 ${active ? 'text-sky-600' : 'text-slate-400'}`} aria-hidden="true" />
                     <span>{item.label}</span>
                   </Link>
                 );
@@ -227,9 +234,9 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
                 <span
                   data-testid="hud-streak-counter"
                   title={t('rewards.streakTooltip', { count: loginStreak })}
-                  className="inline-flex items-center gap-1 rounded-xl border-b-4 border-orange-700/80 bg-gradient-to-b from-orange-400 to-rose-500 px-2.5 py-1.5 font-display text-xs font-extrabold text-white shadow"
+                  className="inline-flex items-center gap-1 rounded-2xl border-2 border-orange-300 border-b-4 border-b-orange-400 bg-orange-50 px-2.5 py-1 font-display text-xs font-extrabold text-orange-600"
                 >
-                  <Flame className="h-3.5 w-3.5 fill-amber-200 text-amber-100" />
+                  <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
                   <span>{loginStreak}</span>
                 </span>
               )}
@@ -243,10 +250,10 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
                   aria-label={t('hud.dailyChest')}
                   title={t('hud.dailyChest')}
                   data-testid="hud-daily-chest-btn"
-                  className="relative flex h-9 w-9 items-center justify-center rounded-xl border-b-4 border-amber-700 bg-gradient-to-b from-amber-300 to-amber-500 text-amber-950 shadow hover:brightness-105"
+                  className="relative flex h-9 w-9 items-center justify-center rounded-2xl border-b-4 border-[#D99B00] bg-[#FFC800] text-amber-950 shadow-sm hover:brightness-105"
                 >
                   <Gift className="h-4 w-4" />
-                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border border-white bg-emerald-400" />
+                  <span className="absolute -right-1 -top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-[#58CC02]" />
                 </motion.button>
               )}
 
@@ -256,23 +263,23 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
                 onClick={handleLanguageSwitch}
                 aria-label={t('nav.languageSwitcherLabel')}
                 data-testid="language-switcher"
-                className="inline-flex items-center gap-1 rounded-xl border-b-4 border-sky-950/70 bg-sky-950/50 px-2.5 py-1.5 font-display text-xs font-bold text-white hover:bg-sky-950/80"
+                className="inline-flex items-center gap-1 rounded-2xl border-2 border-slate-200 border-b-4 border-b-slate-300 bg-white px-2.5 py-1 font-display text-xs font-bold text-slate-700 hover:bg-slate-50"
               >
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
-                <span className={currentLang === 'en' ? 'underline underline-offset-2' : 'opacity-65'}>
+                <Globe className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
+                <span className={currentLang === 'en' ? 'text-sky-600 underline underline-offset-2' : 'opacity-60'}>
                   EN
                 </span>
                 <span>/</span>
-                <span className={currentLang === 'fr' ? 'underline underline-offset-2' : 'opacity-65'}>
+                <span className={currentLang === 'fr' ? 'text-sky-600 underline underline-offset-2' : 'opacity-60'}>
                   FR
                 </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => void logout()}
+                onClick={handleLogout}
                 aria-label={t('nav.logout')}
-                className="inline-flex items-center gap-1 rounded-xl border-b-4 border-rose-800/80 bg-rose-500/90 px-2.5 py-1.5 font-display text-xs font-bold text-white hover:bg-rose-500"
+                className="inline-flex items-center gap-1 rounded-2xl border-2 border-rose-200 border-b-4 border-b-rose-300 bg-rose-50 px-2.5 py-1 font-display text-xs font-bold text-rose-600 hover:bg-rose-100"
               >
                 <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
                 <span className="hidden md:inline">{t('nav.logout')}</span>
@@ -398,7 +405,7 @@ export function GameHUD({ apiState, children }: AppChromeProps) {
 
             <button
               type="button"
-              onClick={() => void logout()}
+              onClick={handleLogout}
               aria-label={t('nav.logout')}
               className="inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:border-rose-300 hover:text-rose-700"
             >

@@ -4,15 +4,15 @@
 
 :root,
 [data-ui-skin='game'] {
-  --ef-bg: #edf6ff;
-  --ef-bg-accent: radial-gradient(circle at 12% 10%, #dbeafe 0%, transparent 45%),
-    radial-gradient(circle at 88% 8%, #fef3c7 0%, transparent 40%),
-    linear-gradient(180deg, #e8f4ff 0%, #f5f9ff 55%, #eef9f2 100%);
-  --ef-surface: #fffdf7;
-  --ef-surface-muted: #f3f7fc;
-  --ef-border: #bfd6f2;
-  --ef-text: #16243b;
-  --ef-text-muted: #4b607c;
+  --ef-bg: #f6f8fc;
+  --ef-bg-accent: radial-gradient(circle at 10% 6%, rgba(186, 230, 253, 0.5) 0%, transparent 40%),
+    radial-gradient(circle at 90% 8%, rgba(254, 243, 199, 0.55) 0%, transparent 38%),
+    linear-gradient(180deg, #f3f7fc 0%, #f8fafc 55%, #f5f9f6 100%);
+  --ef-surface: #ffffff;
+  --ef-surface-muted: #f8fafc;
+  --ef-border: #cbd5e1;
+  --ef-text: #0f172a;
+  --ef-text-muted: #475569;
   --ef-primary: #0ea5e9;
   --ef-font-display: 'Fredoka', 'Nunito', system-ui, sans-serif;
   --ef-font-body: 'Nunito', system-ui, sans-serif;

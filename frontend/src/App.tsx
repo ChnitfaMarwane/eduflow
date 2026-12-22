@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { useTranslation } from 'react-i18next';
 import { GameHUD } from './components/ui/GameHUD';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { CloudTransitionProvider, useCloudTransition } from './context/CloudTransitionContext';
 import { GamificationProvider } from './context/GamificationContext';
 import { ThemeModeProvider } from './context/ThemeModeContext';
 import { CourseDetailPage } from './pages/CourseDetailPage';
@@ -24,9 +25,19 @@ import { fetchSystemTelemetry, type SystemTelemetry } from './services/systemApi
 function AppShell() {
   const { t } = useTranslation();
   const { user, loading: authLoading } = useAuth();
+  const { phase: cloudPhase, setPhase: setCloudPhase } = useCloudTransition();
   const location = useLocation();
   const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
   const [checking, setChecking] = useState(true);
+
+  // If the user loads directly into an authenticated session, sweep the clouds open
+  // without interrupting an active lightspeed warp-in from LoginPage.
+  useEffect(() => {
+    if (!authLoading && user && cloudPhase === 'closed') {
+      const timer = window.setTimeout(() => setCloudPhase('open'), 120);
+      return () => window.clearTimeout(timer);
+    }
+  }, [authLoading, user, cloudPhase, setCloudPhase]);
 
   const refreshHealth = useCallback(async () => {
     setChecking(true);
@@ -108,9 +119,11 @@ export default function App() {
     <ThemeModeProvider>
       <AuthProvider>
         <GamificationProvider>
-          <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-            <AppShell />
-          </BrowserRouter>
+          <CloudTransitionProvider>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+              <AppShell />
+            </BrowserRouter>
+          </CloudTransitionProvider>
         </GamificationProvider>
       </AuthProvider>
     </ThemeModeProvider>

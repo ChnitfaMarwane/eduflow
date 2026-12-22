@@ -3,9 +3,9 @@ import { Crown, Globe, GraduationCap, KeyRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AnimatedBackdrop } from '../components/ui/AnimatedBackdrop';
-import { CloudTransition, type CloudPhase } from '../components/ui/CloudTransition';
 import { GameButton } from '../components/ui/GameButton';
 import { useAuth } from '../context/AuthContext';
+import { useCloudTransition } from '../context/CloudTransitionContext';
 import { useThemeMode } from '../context/ThemeModeContext';
 import type { SupportedLanguage } from '../i18n/i18n';
 import { ApiError } from '../services/apiClient';
@@ -19,9 +19,14 @@ export function LoginPage() {
   const { t, i18n } = useTranslation();
   const { isGameSkin } = useThemeMode();
   const { login, syncLanguagePreference } = useAuth();
+  const {
+    phase: cloudPhase,
+    setPhase: setCloudPhase,
+    setAccent: setCloudAccent,
+    triggerWarpInAndRun,
+  } = useCloudTransition();
 
   const [portalRole, setPortalRole] = useState<'student' | 'professor'>('student');
-  const [cloudPhase, setCloudPhase] = useState<CloudPhase>('closed');
   const [email, setEmail] = useState<string>(DEFAULT_CREDENTIALS.student.email);
   const [password, setPassword] = useState<string>(DEFAULT_CREDENTIALS.student.password);
   const [submitting, setSubmitting] = useState(false);
@@ -30,41 +35,43 @@ export function LoginPage() {
   const currentLang: SupportedLanguage = i18n.language === 'fr' ? 'fr' : 'en';
   const isProfessor = portalRole === 'professor';
 
-  // Part the clouds smoothly on initial load
+  // Part the small clouds with a lightspeed burst on initial cold load
   useEffect(() => {
-    const timer = window.setTimeout(() => setCloudPhase('open'), 180);
-    return () => window.clearTimeout(timer);
-  }, []);
+    setCloudAccent('student');
+    if (cloudPhase === 'closed') {
+      const timer = window.setTimeout(() => setCloudPhase('open'), 180);
+      return () => window.clearTimeout(timer);
+    }
+  }, [cloudPhase, setCloudAccent, setCloudPhase]);
 
   const handleLanguageSwitch = () => {
     const nextLang: SupportedLanguage = currentLang === 'en' ? 'fr' : 'en';
     void syncLanguagePreference(nextLang);
   };
 
-  // Sweep clouds closed -> swap Student / Professor portal -> part clouds open
+  // Reverse-warp clouds closed -> swap Student / Professor portal -> lightspeed burst open
   const handleTogglePortal = () => {
     setError(null);
-    setCloudPhase('closed');
+    setCloudPhase('warp-out');
+    const next = portalRole === 'student' ? 'professor' : 'student';
     window.setTimeout(() => {
-      setPortalRole((prev) => {
-        const next = prev === 'student' ? 'professor' : 'student';
-        setEmail(DEFAULT_CREDENTIALS[next].email);
-        setPassword(DEFAULT_CREDENTIALS[next].password);
-        return next;
-      });
+      setPortalRole(next);
+      setEmail(DEFAULT_CREDENTIALS[next].email);
+      setPassword(DEFAULT_CREDENTIALS[next].password);
+      setCloudAccent(next);
       setCloudPhase('open');
     }, 520);
   };
 
   const performLogin = async (loginEmail: string, loginPassword: string) => {
+    if (submitting) return;
     setSubmitting(true);
     setError(null);
-    setCloudPhase('closed');
     try {
-      await new Promise((r) => window.setTimeout(r, 340));
-      await login(loginEmail, loginPassword);
+      // Forward full-screen lightspeed warp: holds smoothly at peak until login resolves,
+      // then breaks through into the world once with zero double-login flash!
+      await triggerWarpInAndRun(() => login(loginEmail, loginPassword).then(() => undefined), portalRole);
     } catch (err) {
-      setCloudPhase('open');
       setError(err instanceof ApiError ? err.message : t('auth.errorGeneric'));
     } finally {
       setSubmitting(false);
@@ -86,9 +93,6 @@ export function LoginPage() {
           : 'relative flex min-h-screen flex-col items-center justify-center bg-[#F5F7FA] px-4 py-10'
       }
     >
-      {/* Animated Parting Clouds Overlay */}
-      <CloudTransition phase={cloudPhase} accent={portalRole} />
-
       {/* Live Animated Sky / Aurora / Floating Particles Backdrop */}
       <AnimatedBackdrop variant="login" accent={isGameSkin ? portalRole : 'classic'} />
 
@@ -144,10 +148,10 @@ export function LoginPage() {
         transition={{ duration: 0.45 }}
         className={
           isGameSkin
-            ? `relative z-10 w-full max-w-md rounded-3xl border-4 bg-[#FFFDF8] p-7 shadow-2xl ${
+            ? `relative z-10 w-full max-w-md rounded-3xl border-2 bg-white p-7 ${
                 isProfessor
-                  ? 'border-indigo-300 shadow-indigo-900/20'
-                  : 'border-sky-300 shadow-sky-900/20'
+                  ? 'border-indigo-200 shadow-[0_8px_0_rgba(99,102,241,0.28)]'
+                  : 'border-slate-200 shadow-[0_8px_0_rgba(148,163,184,0.4)]'
               }`
             : 'relative z-10 w-full max-w-md rounded-xl border border-[#E2E8F0] bg-white p-7 shadow-sm'
         }
@@ -157,19 +161,11 @@ export function LoginPage() {
           <div
             className={
               isGameSkin
-                ? `animate-float-slow mb-3 flex h-16 w-16 items-center justify-center rounded-3xl border-b-4 text-white shadow-lg ${
-                    isProfessor
-                      ? 'border-indigo-800 bg-gradient-to-br from-violet-500 to-indigo-600'
-                      : 'border-emerald-700 bg-gradient-to-br from-emerald-400 to-sky-500'
-                  }`
+                ? 'animate-float-slow mb-3 flex h-16 w-16 items-center justify-center rounded-3xl border-b-4 border-emerald-700 bg-gradient-to-br from-emerald-400 to-sky-500 text-white shadow-lg'
                 : 'mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[#0056D2] text-white'
             }
           >
-            {isProfessor ? (
-              <Crown className="h-8 w-8" aria-hidden="true" />
-            ) : (
-              <GraduationCap className="h-8 w-8" aria-hidden="true" />
-            )}
+            <GraduationCap className="h-8 w-8" aria-hidden="true" />
           </div>
 
           <h1
@@ -180,9 +176,16 @@ export function LoginPage() {
                 : 'font-sans text-xl font-bold tracking-tight text-slate-900'
             }
           >
-            {isProfessor ? t('auth.professorPortalTitle') : t('auth.studentPortalTitle')}
+            {t('app.name')}
           </h1>
-          <p className="mt-1 text-xs font-medium text-slate-500">{t('app.name')}</p>
+          {isProfessor && (
+            <p
+              data-testid="professor-subtitle"
+              className="mt-1 text-xs font-semibold text-indigo-600"
+            >
+              {t('auth.professorLabel', 'Professor')}
+            </p>
+          )}
         </div>
 
         {/* Minimal Form: Email + Password + Login */}
@@ -236,10 +239,6 @@ export function LoginPage() {
             <KeyRound className="h-4 w-4" aria-hidden="true" />
             <span>{submitting ? t('auth.signingIn') : t('auth.signInButton')}</span>
           </GameButton>
-
-          <p className="text-center font-mono text-[11px] text-slate-400">
-            {DEFAULT_CREDENTIALS[portalRole].email} · {DEFAULT_CREDENTIALS[portalRole].password}
-          </p>
         </form>
 
         {/* Professor / Student Cloud-Sweep Portal Switch */}
