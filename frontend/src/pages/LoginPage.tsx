@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion';
-import { Crown, Globe, GraduationCap, KeyRound } from 'lucide-react';
+import { ArrowLeft, Crown, Globe, GraduationCap, KeyRound } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatedBackdrop } from '../components/ui/AnimatedBackdrop';
 import { GameButton } from '../components/ui/GameButton';
@@ -26,9 +27,13 @@ export function LoginPage() {
     triggerWarpInAndRun,
   } = useCloudTransition();
 
-  const [portalRole, setPortalRole] = useState<'student' | 'professor'>('student');
-  const [email, setEmail] = useState<string>(DEFAULT_CREDENTIALS.student.email);
-  const [password, setPassword] = useState<string>(DEFAULT_CREDENTIALS.student.password);
+  const [searchParams] = useSearchParams();
+  const initialRole: 'student' | 'professor' =
+    searchParams.get('role') === 'professor' ? 'professor' : 'student';
+
+  const [portalRole, setPortalRole] = useState<'student' | 'professor'>(initialRole);
+  const [email, setEmail] = useState<string>(DEFAULT_CREDENTIALS[initialRole].email);
+  const [password, setPassword] = useState<string>(DEFAULT_CREDENTIALS[initialRole].password);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,12 +42,12 @@ export function LoginPage() {
 
   // Part the small clouds with a lightspeed burst on initial cold load
   useEffect(() => {
-    setCloudAccent('student');
+    setCloudAccent(initialRole);
     if (cloudPhase === 'closed') {
       const timer = window.setTimeout(() => setCloudPhase('open'), 180);
       return () => window.clearTimeout(timer);
     }
-  }, [cloudPhase, setCloudAccent, setCloudPhase]);
+  }, [cloudPhase, initialRole, setCloudAccent, setCloudPhase]);
 
   const handleLanguageSwitch = () => {
     const nextLang: SupportedLanguage = currentLang === 'en' ? 'fr' : 'en';
@@ -116,6 +121,21 @@ export function LoginPage() {
           </svg>
         </div>
       )}
+
+      {/* Top-Left Back to Home Link */}
+      <div className="fixed left-4 top-4 z-40">
+        <Link
+          to="/"
+          className={
+            isGameSkin
+              ? 'inline-flex items-center gap-1.5 rounded-2xl border-2 border-white/80 border-b-4 border-b-sky-300 bg-white/95 px-3.5 py-2 font-display text-xs font-bold text-slate-800 shadow-md transition hover:bg-white active:translate-y-0.5'
+              : 'inline-flex items-center gap-1.5 rounded-lg border border-[#E2E8F0] bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50'
+          }
+        >
+          <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+          <span>{t('app.name')}</span>
+        </Link>
+      </div>
 
       {/* Corner 1-Click EN / FR Language Switcher */}
       <div className="fixed right-4 top-4 z-40">
@@ -241,8 +261,21 @@ export function LoginPage() {
           </GameButton>
         </form>
 
+        {/* Link to Sign Up */}
+        <div className="mt-4 text-center">
+          <Link
+            to={isProfessor ? '/signup?role=professor' : '/signup'}
+            data-testid="switch-to-signup-link"
+            className={`text-xs font-bold underline-offset-4 hover:underline ${
+              isProfessor ? 'text-indigo-600 hover:text-indigo-700' : 'text-sky-700 hover:text-sky-800'
+            }`}
+          >
+            {t('auth.switchToRegisterLink')}
+          </Link>
+        </div>
+
         {/* Professor / Student Cloud-Sweep Portal Switch */}
-        <div className="mt-5 border-t border-slate-200/80 pt-4 text-center">
+        <div className="mt-4 border-t border-slate-200/80 pt-4 text-center">
           <button
             type="button"
             data-testid="portal-role-switch"

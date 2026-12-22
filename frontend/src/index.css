@@ -163,6 +163,33 @@
 .ef-dash-flow { animation: efDashFlow 1.6s linear infinite; }
 .ef-hill-sway { animation: efHillSway 7s ease-in-out infinite; }
 
+@keyframes efMarquee {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(-50%, 0, 0); }
+}
+
+.ef-marquee {
+  display: flex;
+  width: max-content;
+  animation: efMarquee 26s linear infinite;
+}
+
+.ef-marquee-slow {
+  display: flex;
+  width: max-content;
+  animation: efMarquee 38s linear infinite;
+}
+
+.ef-marquee-wrap:hover .ef-marquee,
+.ef-marquee-wrap:focus-within .ef-marquee,
+.ef-marquee-wrap:hover .ef-marquee-slow,
+.ef-marquee-wrap:focus-within .ef-marquee-slow {
+  animation-play-state: paused;
+}
+
+.ef-no-scrollbar::-webkit-scrollbar { display: none; }
+.ef-no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
 @media (prefers-reduced-motion: reduce) {
   .animate-float-slow,
   .ef-orb-drift-a,
@@ -173,7 +200,9 @@
   .ef-sheen-sweep,
   .ef-grid-drift,
   .ef-dash-flow,
-  .ef-hill-sway {
+  .ef-hill-sway,
+  .ef-marquee,
+  .ef-marquee-slow {
     animation: none !important;
   }
 }

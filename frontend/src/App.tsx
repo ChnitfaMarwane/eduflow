@@ -11,11 +11,13 @@ import { DashboardPage } from './pages/DashboardPage';
 import { ExamsPage } from './pages/ExamsPage';
 import { ExamTakePage } from './pages/ExamTakePage';
 import { GradingPage } from './pages/GradingPage';
+import { LandingPage } from './pages/LandingPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManagePage } from './pages/ManagePage';
 import { ProctorRoomPage } from './pages/ProctorRoomPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
+import { SignUpPage } from './pages/SignUpPage';
 import { SkillTreePage } from './pages/SkillTreePage';
 import { ClassroomsPage } from './features/classroom';
 import { CertificatesPage } from './features/certificate/CertificatesPage';
@@ -31,14 +33,20 @@ function AppShell() {
   const [telemetry, setTelemetry] = useState<SystemTelemetry | null>(null);
   const [checking, setChecking] = useState(true);
 
-  // If the user loads directly into an authenticated session, sweep the clouds open
-  // without interrupting an active lightspeed warp-in from LoginPage.
+  // Keep the Landing Page crisp on cold load; sweep clouds open on authenticated cold loads
+  // without interrupting an active lightspeed warp-in from LoginPage or SignUpPage.
   useEffect(() => {
-    if (!authLoading && user && cloudPhase === 'closed') {
+    if (authLoading) return;
+    const isAuthRoute = location.pathname === '/login' || location.pathname === '/signup';
+    if (!user && !isAuthRoute && cloudPhase === 'closed') {
+      setCloudPhase('idle');
+      return;
+    }
+    if (user && cloudPhase === 'closed') {
       const timer = window.setTimeout(() => setCloudPhase('open'), 120);
       return () => window.clearTimeout(timer);
     }
-  }, [authLoading, user, cloudPhase, setCloudPhase]);
+  }, [authLoading, user, location.pathname, cloudPhase, setCloudPhase]);
 
   const refreshHealth = useCallback(async () => {
     setChecking(true);
@@ -77,7 +85,14 @@ function AppShell() {
   }
 
   if (!user) {
-    return <LoginPage />;
+    return (
+      <Routes>
+        <Route path="/" element={<LandingPage />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/signup" element={<SignUpPage />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    );
   }
 
   // Official proctored exams always render in distraction-free Fullscreen Focus Mode

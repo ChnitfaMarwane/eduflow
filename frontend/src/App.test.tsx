@@ -185,7 +185,28 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
     );
   });
 
+  it('renders the public Landing Page at / for unauthenticated visitors with search and 2-tier filters', async () => {
+    window.history.pushState({}, '', '/');
+    const user = userEvent.setup();
+    render(<App />);
+
+    expect(await screen.findByTestId('landing-page')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-login-btn')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-search-btn')).toBeInTheDocument();
+
+    // Open course search modal
+    await user.click(screen.getByTestId('landing-search-btn'));
+    expect(await screen.findByTestId('landing-search-modal')).toBeInTheDocument();
+
+    // Filter via Tier 1 level pill and Tier 2 track rail
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByTestId('level-pill-intermediate'));
+    await user.click(screen.getByTestId('track-tab-web-react'));
+    expect(screen.getByTestId('track-tab-web-react')).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('defaults to English LTR on the Cloud Login Portal, switches to French in 1 click, and sweeps to Professor Portal', async () => {
+    window.history.pushState({}, '', '/login');
     const user = userEvent.setup();
     render(<App />);
 
@@ -240,6 +261,7 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
   });
 
   it('renders 3 parallax depth layers in CloudTransition on the Login portal', async () => {
+    window.history.pushState({}, '', '/login');
     render(<App />);
     const cloudOverlay = await screen.findByTestId('cloud-transition');
     expect(cloudOverlay.querySelectorAll('[data-cloud-layer="back"]').length).toBeGreaterThanOrEqual(2);
@@ -307,5 +329,110 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
     expect(screen.queryByTestId('hud-streak-counter')).not.toBeInTheDocument();
     expect(screen.queryByTestId('hud-daily-chest-btn')).not.toBeInTheDocument();
     expect(screen.queryByTestId('game-widgets-panel')).not.toBeInTheDocument();
+  });
+
+  it('toggles Landing Page between Student and Professor modes and routes Get Started to /signup', async () => {
+    window.history.pushState({}, '', '/');
+    const user = userEvent.setup();
+    render(<App />);
+
+    const landing = await screen.findByTestId('landing-page');
+    expect(landing).toHaveAttribute('data-landing-role', 'student');
+    expect(screen.getByTestId('hero-student-preview')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-signup-btn')).toHaveAttribute('href', '/signup');
+    expect(screen.getByTestId('landing-login-btn')).toHaveAttribute('href', '/login');
+
+    // Switch to Professor view via hero role toggle
+    await user.click(screen.getByTestId('landing-role-toggle'));
+    await waitFor(
+      () => {
+        expect(screen.getByTestId('landing-page')).toHaveAttribute('data-landing-role', 'professor');
+      },
+      { timeout: 1500 }
+    );
+    expect(screen.getByTestId('hero-professor-preview')).toBeInTheDocument();
+    expect(screen.getByTestId('landing-signup-btn')).toHaveAttribute('href', '/signup?role=professor');
+    expect(screen.getByTestId('landing-login-btn')).toHaveAttribute('href', '/login?role=professor');
+
+    // Clicking Get Started navigates straight to /signup?role=professor
+    await user.click(screen.getByTestId('landing-signup-btn'));
+    expect(await screen.findByTestId('signup-page')).toBeInTheDocument();
+    expect(screen.getByTestId('professor-subtitle')).toHaveTextContent('Professor');
+    expect(screen.getByTestId('switch-to-login-link')).toHaveAttribute('href', '/login?role=professor');
+  });
+
+  it('registers a new student account on /signup and transitions into the Dashboard', async () => {
+    window.history.pushState({}, '', '/signup');
+    const user = userEvent.setup();
+
+    const baseFetch = globalThis.fetch as ReturnType<typeof vi.fn>;
+    const fetchSpy = vi.fn().mockImplementation((url: string, init?: RequestInit) => {
+      if (url === '/api/v1/auth/register') {
+        return Promise.resolve({
+          ok: true,
+          json: () =>
+            Promise.resolve({
+              accessToken: 'new-student-jwt',
+              refreshToken: 'new-student-refresh',
+              user: {
+                id: 'user-new',
+                establishmentId: 'est-1',
+                establishmentCode: 'EDUFLOW-MAIN',
+                establishmentName: 'EduFlow Academy',
+                email: 'nadia@eduflow.dev',
+                fullName: 'Nadia El Fassi',
+                role: 'LEARNER',
+                preferredLanguage: 'en',
+                createdAt: '2026-12-22T15:00:00Z',
+              },
+            }),
+        });
+      }
+      return baseFetch(url, init);
+    });
+    vi.stubGlobal('fetch', fetchSpy);
+
+    render(<App />);
+
+    expect(await screen.findByTestId('signup-page')).toBeInTheDocument();
+    expect(screen.getByTestId('portal-heading')).toHaveTextContent('EduFlow');
+    expect(screen.queryByTestId('professor-subtitle')).not.toBeInTheDocument();
+    expect(screen.getByTestId('switch-to-login-link')).toHaveAttribute('href', '/login');
+
+    await user.type(screen.getByLabelText('Full Name'), 'Nadia El Fassi');
+    await user.type(screen.getByLabelText('Email Address'), 'nadia@eduflow.dev');
+    await user.type(screen.getByLabelText('Password'), 'SecurePass2026!');
+    await user.type(screen.getByLabelText('Confirm Password'), 'MismatchPass!');
+    await user.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    // Password mismatch validation blocks submission
+    expect(await screen.findByRole('alert')).toHaveTextContent('Passwords do not match.');
+
+    // Fix confirm password and submit
+    const confirmInput = screen.getByLabelText('Confirm Password');
+    await user.clear(confirmInput);
+    await user.type(confirmInput, 'SecurePass2026!');
+    await user.click(screen.getByRole('button', { name: /Create Account/i }));
+
+    await waitFor(
+      () => {
+        expect(fetchSpy).toHaveBeenCalledWith(
+          '/api/v1/auth/register',
+          expect.objectContaining({
+            method: 'POST',
+            body: JSON.stringify({
+              fullName: 'Nadia El Fassi',
+              email: 'nadia@eduflow.dev',
+              password: 'SecurePass2026!',
+              preferredLanguage: 'en',
+            }),
+          })
+        );
+      },
+      { timeout: 2500 }
+    );
+
+    // Transitions into authenticated learner Dashboard
+    expect(await screen.findByTestId('hud-streak-counter', {}, { timeout: 2500 })).toBeInTheDocument();
   });
 });
