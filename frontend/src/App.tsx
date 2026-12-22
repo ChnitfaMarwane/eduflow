@@ -14,6 +14,7 @@ import { GradingPage } from './pages/GradingPage';
 import { LoginPage } from './pages/LoginPage';
 import { ManagePage } from './pages/ManagePage';
 import { ProctorRoomPage } from './pages/ProctorRoomPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { SettingsPage } from './pages/SettingsPage';
 import { SkillTreePage } from './pages/SkillTreePage';
 import { ClassroomsPage } from './features/classroom';
@@ -107,6 +108,8 @@ function AppShell() {
         <Route path="/classrooms" element={<ClassroomsPage />} />
         <Route path="/certificates" element={<CertificatesPage />} />
         <Route path="/shop" element={isLearner ? <ShopPage /> : <Navigate to="/" replace />} />
+        <Route path="/profile" element={<ProfilePage />} />
+        <Route path="/account" element={<SettingsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
