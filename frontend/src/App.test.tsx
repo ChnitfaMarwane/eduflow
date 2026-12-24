@@ -350,7 +350,7 @@ describe('EduFlow Phase 2.5 Dual-Skin & Cloud Login App', () => {
       },
       { timeout: 1500 }
     );
-    expect(screen.getByTestId('hero-professor-preview')).toBeInTheDocument();
+    expect(await screen.findByTestId('hero-professor-preview', {}, { timeout: 2000 })).toBeInTheDocument();
     expect(screen.getByTestId('landing-signup-btn')).toHaveAttribute('href', '/signup?role=professor');
     expect(screen.getByTestId('landing-login-btn')).toHaveAttribute('href', '/login?role=professor');
 

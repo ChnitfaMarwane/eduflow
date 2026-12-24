@@ -194,22 +194,35 @@ export function SkillTreePage() {
       return col;
     };
 
-    const rowCounts = new Map<number, number>();
-    const flowNodes: SkillFlowNode[] = tree.nodes.map((course) => {
+    const ROW_GAP = 180;
+    const COL_GAP = 340;
+    const colBuckets = new Map<number, SkillTreeNodeData[]>();
+    tree.nodes.forEach((course) => {
       const col = computeColumn(course.stableKey);
-      const row = rowCounts.get(col) ?? 0;
-      rowCounts.set(col, row + 1);
-      return {
-        id: course.stableKey,
-        type: 'skillNode',
-        position: { x: col * 340 + 40, y: row * 180 + 40 },
-        data: {
-          course,
-          isGameSkin,
-          selected: selectedKey === course.stableKey,
-        },
-      };
+      const list = colBuckets.get(col) ?? [];
+      list.push(course);
+      colBuckets.set(col, list);
     });
+
+    const maxRows = Math.max(1, ...Array.from(colBuckets.values()).map((list) => list.length));
+    const flowNodes: SkillFlowNode[] = [];
+    Array.from(colBuckets.entries())
+      .sort(([a], [b]) => a - b)
+      .forEach(([col, list]) => {
+        const yOffset = ((maxRows - list.length) * ROW_GAP) / 2;
+        list.forEach((course, row) => {
+          flowNodes.push({
+            id: course.stableKey,
+            type: 'skillNode',
+            position: { x: col * COL_GAP + 40, y: yOffset + row * ROW_GAP + 40 },
+            data: {
+              course,
+              isGameSkin,
+              selected: selectedKey === course.stableKey,
+            },
+          });
+        });
+      });
 
     const flowEdges: Edge[] = tree.edges.map((edge) => ({
       id: edge.id,

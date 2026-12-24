@@ -1,6 +1,7 @@
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from 'framer-motion';
 import {
   ArrowRight,
+  ArrowUp,
   Award,
   BookOpen,
   Check,
@@ -22,11 +23,18 @@ import {
   Sparkles,
   Swords,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { AnimatedBackdrop } from '../components/ui/AnimatedBackdrop';
+import { SkyArchipelagoBackdrop } from '../components/ui/SkyArchipelagoBackdrop';
+import {
+  ScrollProgressBar,
+  ScrollReveal,
+  StaggerGroup,
+  StaggerItem,
+} from '../components/landing/ScrollReveal';
 import { useCloudTransition } from '../context/CloudTransitionContext';
 import {
   LANDING_COURSES,
@@ -41,6 +49,80 @@ import {
 
 const LandingLowerSections = lazy(() => import('../components/landing/LandingLowerSections'));
 
+const HERO_STUDENT_COURSES = [
+  {
+    ...LANDING_COURSES[0],
+    highlight: 'Interactive lessons · Skill tree · Boss challenge',
+  },
+  {
+    ...LANDING_COURSES[4],
+    highlight: 'Visual pathfinding · Coding practice · Timed mastery',
+  },
+  {
+    ...LANDING_COURSES[6],
+    highlight: 'Component patterns · Hands-on labs · Project review',
+  },
+  {
+    ...LANDING_COURSES[9],
+    highlight: 'Schema design · Query tuning · Real-world datasets',
+  },
+  {
+    ...LANDING_COURSES[10],
+    highlight: 'Container labs · Automated pipelines · Live Q&A',
+  },
+];
+
+const HERO_PROFESSOR_SLIDES = [
+  {
+    id: 'live-class',
+    icon: Video,
+    badge: 'Live Hall',
+    title: 'Live Virtual Classroom',
+    subtitle: 'Host interactive Jitsi sessions with instant attendance logs.',
+    metric: '48 Online',
+    meta: 'Auto-attendance active',
+    gradient: 'from-indigo-500 via-violet-600 to-purple-700',
+    bar: 'bg-indigo-500',
+    pct: 92,
+  },
+  {
+    id: 'proctoring',
+    icon: Radar,
+    badge: 'Proctoring',
+    title: 'Proctored Exam Radar',
+    subtitle: 'Monitor fullscreen lock integrity & similarity telemetry live.',
+    metric: '0 Flags',
+    meta: '100% fullscreen locked',
+    gradient: 'from-emerald-500 via-teal-600 to-cyan-700',
+    bar: 'bg-emerald-500',
+    pct: 100,
+  },
+  {
+    id: 'studio',
+    icon: Layers,
+    badge: 'Authoring',
+    title: 'Course & Skill Tree Studio',
+    subtitle: 'Build modules, prerequisite edges, and import syllabi fast.',
+    metric: '14 Modules',
+    meta: 'Published to 3 cohorts',
+    gradient: 'from-sky-500 via-blue-600 to-indigo-700',
+    bar: 'bg-sky-500',
+    pct: 84,
+  },
+  {
+    id: 'grading',
+    icon: ClipboardCheck,
+    badge: 'Grading',
+    title: 'Rubric Grading & Certificates',
+    subtitle: 'Score responses consistently and issue verifiable PDF diplomas.',
+    metric: '48 Graded',
+    meta: '1-click /verify/:code PDFs',
+    gradient: 'from-violet-600 via-fuchsia-600 to-indigo-700',
+    bar: 'bg-violet-500',
+    pct: 78,
+  },
+];
+
 export function LandingPage() {
   const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
@@ -48,6 +130,7 @@ export function LandingPage() {
 
   const [role, setRole] = useState<LandingRole>('student');
   const [scrolled, setScrolled] = useState(false);
+  const [showBackToTop, setShowBackToTop] = useState(false);
   const [platformMenuOpen, setPlatformMenuOpen] = useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -58,18 +141,48 @@ export function LandingPage() {
   const [selectedTrack, setSelectedTrack] = useState<LandingTrackId>('java-spring');
   const [carouselProgress, setCarouselProgress] = useState(0);
 
+  // Floating Hero Showcase switcher state
+  const [heroSlideIdx, setHeroSlideIdx] = useState(0);
+  const [heroCardPaused, setHeroCardPaused] = useState(false);
+
+  const heroRef = useRef<HTMLElement | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const dropdownRef = useRef<HTMLDivElement | null>(null);
   const roleSwitchTimerRef = useRef<number | null>(null);
 
+  const { scrollYProgress: heroScrollProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const heroCardY = useTransform(heroScrollProgress, [0, 1], [0, -34]);
+
   const isProfessor = role === 'professor';
   const signupPath = isProfessor ? '/signup?role=professor' : '/signup';
   const loginPath = isProfessor ? '/login?role=professor' : '/login';
   const credibilityPoints = isProfessor ? PROFESSOR_CREDIBILITY_POINTS : STUDENT_CREDIBILITY_POINTS;
+  const heroSlideCount = isProfessor ? HERO_PROFESSOR_SLIDES.length : HERO_STUDENT_COURSES.length;
+  const activeHeroStudentCourse = HERO_STUDENT_COURSES[heroSlideIdx % HERO_STUDENT_COURSES.length];
+  const activeHeroProfessorSlide = HERO_PROFESSOR_SLIDES[heroSlideIdx % HERO_PROFESSOR_SLIDES.length];
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 24);
+    setHeroSlideIdx(0);
+  }, [role]);
+
+  useEffect(() => {
+    if (prefersReducedMotion || heroCardPaused) return;
+    const timer = window.setInterval(() => {
+      setHeroSlideIdx((prev) => (prev + 1) % heroSlideCount);
+    }, 3500);
+    return () => window.clearInterval(timer);
+  }, [prefersReducedMotion, heroCardPaused, heroSlideCount]);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY;
+      setScrolled(y > 24);
+      setShowBackToTop(y > 520);
+    };
     onScroll();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -175,7 +288,7 @@ export function LandingPage() {
 
   return (
     <div
-      className="min-h-screen bg-[#F6F8FC] text-slate-900"
+      className="min-h-screen overflow-x-clip bg-[#F6F8FC] text-slate-900"
       data-testid="landing-page"
       data-landing-role={role}
     >
@@ -258,6 +371,14 @@ export function LandingPage() {
                       transition={{ duration: 0.15 }}
                       className="absolute left-0 mt-2 w-60 overflow-hidden rounded-2xl border-2 border-slate-200 bg-white p-2 text-slate-800 shadow-xl"
                     >
+                      <a
+                        href="#journey-trailer"
+                        onClick={() => setPlatformMenuOpen(false)}
+                        className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-bold hover:bg-amber-50"
+                      >
+                        <Flame className="h-4 w-4 text-amber-500" />
+                        {isProfessor ? 'Platform Tour' : 'Journey & Boss Trailer'}
+                      </a>
                       <a
                         href="#platform-showcase"
                         onClick={() => setPlatformMenuOpen(false)}
@@ -356,6 +477,7 @@ export function LandingPage() {
             </button>
           </div>
         </div>
+        <ScrollProgressBar isProfessor={isProfessor} visible={scrolled} />
       </header>
 
       {/* Mobile Slide-Out Drawer (Daylight Adventure Theme) */}
@@ -479,33 +601,15 @@ export function LandingPage() {
       <main id="main-content">
         {/* 2. ASYMMETRIC TWO-COLUMN DAYLIGHT ADVENTURE HERO BANNER (runs behind sticky header) */}
         <section
+          ref={heroRef}
           className={`relative overflow-hidden bg-gradient-to-b pt-24 transition-colors duration-500 sm:pt-28 ${
             isProfessor
               ? 'from-indigo-300 via-violet-200 to-sky-100'
               : 'from-sky-300 via-sky-200 to-emerald-100'
           }`}
         >
-          {/* Live Animated Sky / Drifting Clouds / Rising Particles matching Login & SignUp */}
-          <AnimatedBackdrop variant="login" accent={role} />
-
-          {/* Illustrated Rolling Daylight Hills behind Hero Content */}
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-            <div className="ef-orb-drift-a absolute left-10 top-16 h-28 w-28 rounded-full bg-amber-200/80 blur-xl" />
-            <svg
-              viewBox="0 0 1440 320"
-              preserveAspectRatio="none"
-              className="ef-hill-sway absolute bottom-4 left-[-2%] h-40 w-[104%] opacity-75"
-            >
-              <path
-                fill={isProfessor ? '#C7D2FE' : '#BBF7D0'}
-                d="M0,224L60,208C120,192,240,160,360,170.7C480,181,600,235,720,234.7C840,235,960,181,1080,170.7C1200,160,1320,192,1380,208L1440,224L1440,320L0,320Z"
-              />
-              <path
-                fill={isProfessor ? '#A5B4FC' : '#86EFAC'}
-                d="M0,256L80,245.3C160,235,320,213,480,218.7C640,224,800,256,960,250.7C1120,245,1280,203,1360,181.3L1440,160L1440,320L0,320Z"
-              />
-            </svg>
-          </div>
+          {/* Unified Luminous Sky Archipelago Backdrop */}
+          <SkyArchipelagoBackdrop accent={role} variant="hero" />
 
           <div className="relative z-10 mx-auto max-w-6xl px-4 pb-16 sm:px-6 lg:px-8 lg:pb-24">
             <div className="grid items-center gap-12 lg:grid-cols-12">
@@ -555,7 +659,7 @@ export function LandingPage() {
                 <h1 className="mt-5 font-display text-4xl font-extrabold leading-tight tracking-tight text-slate-900 sm:text-5xl lg:text-[3.25rem]">
                   {isProfessor
                     ? 'Author courses, proctor exams, and grade cohorts in one command center'
-                    : 'Master engineering courses through interactive play and resilient exams'}
+                    : 'Master courses through interactive play and resilient exams'}
                 </h1>
 
                 <p className="mt-4 max-w-xl text-base font-medium text-slate-700 sm:text-lg">
@@ -605,144 +709,200 @@ export function LandingPage() {
                     />
                     {isProfessor
                       ? 'Bulk CSV student groups & verifiable PDFs'
-                      : 'Bilingual EN / FR out of the box'}
+                      : 'Offline-resilient exams & live classrooms'}
                   </span>
                 </div>
               </div>
 
-              {/* Right (~2/5): Tactile Daylight Floating Preview Card */}
-              <div className="lg:col-span-5">
-                {isProfessor ? (
-                  <div
-                    className="animate-float-slow mx-auto max-w-md rounded-3xl border-2 border-indigo-200 bg-white/95 p-5 shadow-[0_8px_0_rgba(99,102,241,0.24)] backdrop-blur-sm"
-                    data-testid="hero-professor-preview"
-                  >
-                    <div className="flex items-center justify-between border-b-2 border-indigo-100 pb-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-2xl border-b-2 border-indigo-700 bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-sm">
-                          <Crown className="h-4 w-4" />
-                        </span>
-                        <div>
-                          <p className="font-display text-sm font-bold text-slate-900">
-                            Course Studio · Guild Hall
-                          </p>
-                          <p className="text-[11px] font-semibold text-indigo-600">
-                            3 Active Cohorts · 142 Students
-                          </p>
-                        </div>
-                      </div>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-extrabold text-indigo-700">
-                        Instructor
-                      </span>
-                    </div>
-
-                    <div className="mt-4 space-y-2.5">
-                      {[
-                        {
-                          icon: Layers,
-                          title: 'Course Studio · Spring Boot 3',
-                          badge: '14 Modules',
-                          tone: 'bg-indigo-100 text-indigo-700',
-                          bar: 'bg-indigo-500',
-                          pct: 92,
-                        },
-                        {
-                          icon: Radar,
-                          title: 'Proctoring Radar · Midterm Live',
-                          badge: '0 Flags',
-                          tone: 'bg-emerald-100 text-emerald-700',
-                          bar: 'bg-emerald-500',
-                          pct: 100,
-                        },
-                        {
-                          icon: ClipboardCheck,
-                          title: 'Rubric Grading & Certificates',
-                          badge: '48 Graded',
-                          tone: 'bg-violet-100 text-violet-700',
-                          bar: 'bg-violet-500',
-                          pct: 78,
-                        },
-                      ].map((row) => {
-                        const RowIcon = row.icon;
-                        return (
-                          <div
-                            key={row.title}
-                            className="rounded-2xl border-2 border-slate-100 bg-slate-50/90 p-3"
+              {/* Right (~2/5): Tactile Daylight Floating Preview Card — whole square animates on switch */}
+              <motion.div
+                style={prefersReducedMotion ? undefined : { y: heroCardY }}
+                className="lg:col-span-5"
+              >
+                <div
+                  className="animate-float-slow mx-auto max-w-md"
+                  style={{ perspective: '1100px' }}
+                  onMouseEnter={() => setHeroCardPaused(true)}
+                  onMouseLeave={() => setHeroCardPaused(false)}
+                >
+                  <AnimatePresence mode="wait">
+                    <motion.div
+                      key={`${role}-${isProfessor ? activeHeroProfessorSlide.id : activeHeroStudentCourse.id}`}
+                      data-testid={isProfessor ? 'hero-professor-preview' : 'hero-student-preview'}
+                      initial={
+                        prefersReducedMotion
+                          ? false
+                          : { opacity: 0, rotateY: isProfessor ? -36 : 36, scale: 0.9 }
+                      }
+                      animate={{ opacity: 1, rotateY: 0, scale: 1 }}
+                      exit={
+                        prefersReducedMotion
+                          ? undefined
+                          : { opacity: 0, rotateY: isProfessor ? 36 : -36, scale: 0.9 }
+                      }
+                      transition={{ type: 'spring', stiffness: 185, damping: 21 }}
+                      style={{ transformStyle: 'preserve-3d' }}
+                      className={`rounded-3xl border-2 bg-white/95 p-5 backdrop-blur-sm ${
+                        isProfessor
+                          ? 'border-indigo-200 shadow-[0_8px_0_rgba(99,102,241,0.24)]'
+                          : 'border-slate-200 shadow-[0_8px_0_rgba(148,163,184,0.34)]'
+                      }`}
+                    >
+                      {/* Header */}
+                      <div
+                        className={`flex items-center justify-between border-b-2 pb-3.5 ${
+                          isProfessor ? 'border-indigo-100' : 'border-slate-100'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2.5">
+                          <span
+                            className={`flex h-9 w-9 items-center justify-center rounded-2xl border-b-2 text-white shadow-sm ${
+                              isProfessor
+                                ? 'border-indigo-700 bg-gradient-to-br from-indigo-500 to-violet-600'
+                                : 'border-emerald-700 bg-gradient-to-br from-emerald-400 to-sky-500'
+                            }`}
                           >
-                            <div className="flex items-center justify-between gap-2 text-xs">
-                              <span className="inline-flex items-center gap-2 font-bold text-slate-800">
-                                <RowIcon className="h-3.5 w-3.5 text-indigo-600" />
-                                {row.title}
-                              </span>
-                              <span
-                                className={`shrink-0 rounded-lg px-2 py-0.5 font-mono text-[10px] font-bold ${row.tone}`}
-                              >
-                                {row.badge}
-                              </span>
-                            </div>
-                            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
-                              <div
-                                style={{ width: `${row.pct}%` }}
-                                className={`h-full rounded-full ${row.bar}`}
-                              />
-                            </div>
+                            {isProfessor ? <Crown className="h-4 w-4" /> : <Compass className="h-4 w-4" />}
+                          </span>
+                          <div>
+                            <p className="font-display text-sm font-bold text-slate-900">
+                              {isProfessor ? 'Professor Command Center' : 'Explore Courses'}
+                            </p>
+                            <p
+                              className={`text-[11px] font-semibold ${
+                                isProfessor ? 'text-indigo-600' : 'text-sky-700'
+                              }`}
+                            >
+                              {isProfessor ? 'Live teaching & exam tools' : 'Pick a path & learn at your pace'}
+                            </p>
                           </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ) : (
-                  <div
-                    className="animate-float-slow mx-auto max-w-md rounded-3xl border-2 border-slate-200 bg-white/95 p-5 shadow-[0_8px_0_rgba(148,163,184,0.34)] backdrop-blur-sm"
-                    data-testid="hero-student-preview"
-                  >
-                    <div className="flex items-center justify-between border-b-2 border-slate-100 pb-3.5">
-                      <div className="flex items-center gap-2.5">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-2xl border-b-2 border-emerald-700 bg-gradient-to-br from-emerald-400 to-sky-500 text-white shadow-sm">
-                          <GraduationCap className="h-4 w-4" />
-                        </span>
-                        <div>
-                          <p className="font-display text-sm font-bold text-slate-900">
-                            EduFlow World Map
-                          </p>
-                          <p className="text-[11px] font-semibold text-sky-700">
-                            Level 7 · Gold League
-                          </p>
                         </div>
+                        {isProfessor && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50 px-2.5 py-1 font-mono text-[11px] font-extrabold text-indigo-700">
+                            Instructor
+                          </span>
+                        )}
                       </div>
-                      <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-xs font-extrabold text-orange-600">
-                        <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" /> 14d
-                      </span>
-                    </div>
 
-                    <div className="mt-4 space-y-2.5">
-                      {[
-                        { code: 'JAVA-101', title: 'Object-Oriented Java', pct: 100, tone: 'bg-[#58CC02]' },
-                        { code: 'SPR-204', title: 'Spring Boot 3 & JWT', pct: 72, tone: 'bg-[#1CB0F6]' },
-                        { code: 'ALG-208', title: 'Graphs & Dynamic Prog.', pct: 45, tone: 'bg-[#FFC800]' },
-                      ].map((row) => (
-                        <div
-                          key={row.code}
-                          className="rounded-2xl border-2 border-slate-100 bg-slate-50/90 p-3"
-                        >
-                          <div className="flex items-center justify-between text-xs">
-                            <span className="font-bold text-slate-800">{row.title}</span>
-                            <span className="font-mono text-[11px] font-bold text-slate-600">
-                              {row.pct}%
-                            </span>
-                          </div>
-                          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200/80">
+                      {/* Body */}
+                      <div className="mt-4 min-h-[196px]">
+                        {isProfessor ? (
+                          (() => {
+                            const SlideIcon = activeHeroProfessorSlide.icon;
+                            return (
+                              <div className="space-y-3">
+                                <div
+                                  className={`relative flex h-24 items-end justify-between overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-sm ${activeHeroProfessorSlide.gradient}`}
+                                >
+                                  <span className="absolute right-3 top-3 rounded-lg bg-white/95 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-indigo-900 shadow-sm">
+                                    {activeHeroProfessorSlide.badge}
+                                  </span>
+                                  <div className="flex items-center gap-2.5">
+                                    <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white/20 backdrop-blur-sm">
+                                      <SlideIcon className="h-5 w-5 text-white" />
+                                    </span>
+                                    <div>
+                                      <p className="font-display text-sm font-extrabold leading-tight">
+                                        {activeHeroProfessorSlide.title}
+                                      </p>
+                                      <p className="font-mono text-[10px] font-bold text-white/85">
+                                        {activeHeroProfessorSlide.meta}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
+
+                                <p className="text-xs font-medium leading-relaxed text-slate-600">
+                                  {activeHeroProfessorSlide.subtitle}
+                                </p>
+
+                                <div className="rounded-xl border border-indigo-100 bg-indigo-50/70 p-2.5">
+                                  <div className="flex items-center justify-between text-[11px] font-bold text-indigo-900">
+                                    <span>Cohort Readiness</span>
+                                    <span className="font-mono text-indigo-700">
+                                      {activeHeroProfessorSlide.metric}
+                                    </span>
+                                  </div>
+                                  <div className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-white">
+                                    <div
+                                      style={{ width: `${activeHeroProfessorSlide.pct}%` }}
+                                      className={`h-full rounded-full transition-all ${activeHeroProfessorSlide.bar}`}
+                                    />
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })()
+                        ) : (
+                          <div className="space-y-3">
                             <div
-                              style={{ width: `${row.pct}%` }}
-                              className={`h-full rounded-full ${row.tone}`}
-                            />
+                              className={`relative flex h-28 flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br p-4 text-white shadow-sm ${activeHeroStudentCourse.gradient}`}
+                            >
+                              <div className="flex items-center justify-between">
+                                <span className="font-mono text-[11px] font-extrabold tracking-wide text-white/95">
+                                  {activeHeroStudentCourse.code}
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  {activeHeroStudentCourse.tag && (
+                                    <span className="rounded-lg bg-white/95 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-slate-900 shadow-sm">
+                                      {activeHeroStudentCourse.tag}
+                                    </span>
+                                  )}
+                                  <span className="inline-flex items-center gap-1 rounded-lg bg-slate-950/25 px-2 py-0.5 text-[10px] font-bold backdrop-blur-sm">
+                                    <Signal className="h-3 w-3" />
+                                    {activeHeroStudentCourse.level}
+                                  </span>
+                                </div>
+                              </div>
+                              <h3 className="font-display text-base font-extrabold leading-snug drop-shadow-sm">
+                                {activeHeroStudentCourse.title}
+                              </h3>
+                            </div>
+
+                            <p className="text-xs font-semibold text-slate-600">
+                              {activeHeroStudentCourse.highlight}
+                            </p>
+
+                            <Link
+                              to={signupPath}
+                              className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border-b-4 border-[#1899D6] bg-[#1CB0F6] px-4 py-2 font-display text-xs font-bold text-white transition hover:brightness-105 active:translate-y-0.5"
+                            >
+                              Start Course
+                              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Link>
                           </div>
-                        </div>
-                      ))}
-                    </div>
+                        )}
+                      </div>
+                    </motion.div>
+                  </AnimatePresence>
+
+                  {/* Clickable Pagination Dots */}
+                  <div className="mt-4 flex items-center justify-center gap-1.5">
+                    {Array.from({ length: heroSlideCount }).map((_, idx) => {
+                      const active = heroSlideIdx % heroSlideCount === idx;
+                      return (
+                        <button
+                          key={idx}
+                          type="button"
+                          onClick={() => setHeroSlideIdx(idx)}
+                          aria-label={
+                            isProfessor
+                              ? `View instructor preview ${idx + 1}`
+                              : `View course preview ${idx + 1}`
+                          }
+                          className={`h-2 rounded-full transition-all ${
+                            active
+                              ? isProfessor
+                                ? 'w-6 bg-[#7C3AED]'
+                                : 'w-6 bg-[#1CB0F6]'
+                              : 'w-2 bg-slate-300/80 hover:bg-slate-400'
+                          }`}
+                        />
+                      );
+                    })}
                   </div>
-                )}
-              </div>
+                </div>
+              </motion.div>
             </div>
           </div>
 
@@ -769,9 +929,13 @@ export function LandingPage() {
           }`}
         >
           {/* Desktop 4 columns / Tablet 2x2 */}
-          <div className="mx-auto hidden max-w-6xl grid-cols-2 gap-6 px-4 py-7 sm:grid sm:px-6 lg:grid-cols-4 lg:px-8">
+          <StaggerGroup
+            key={`credibility-${role}`}
+            staggerDelay={0.07}
+            className="mx-auto hidden max-w-6xl grid-cols-2 gap-6 px-4 py-7 sm:grid sm:px-6 lg:grid-cols-4 lg:px-8"
+          >
             {credibilityPoints.map((item) => (
-              <div key={item.metric} className="flex flex-col">
+              <StaggerItem key={item.metric} y={16} className="flex flex-col">
                 <span
                   className={`font-display text-lg font-extrabold ${
                     isProfessor ? 'text-indigo-700' : 'text-[#0056D2]'
@@ -780,9 +944,9 @@ export function LandingPage() {
                   {item.metric}
                 </span>
                 <span className="mt-0.5 text-xs font-semibold text-slate-600">{item.label}</span>
-              </div>
+              </StaggerItem>
             ))}
-          </div>
+          </StaggerGroup>
 
           {/* Mobile: Pause-on-hover/touch/focus smooth horizontal ticker + manual scroll */}
           <div className="ef-marquee-wrap ef-no-scrollbar overflow-x-auto py-5 sm:hidden">
@@ -821,7 +985,7 @@ export function LandingPage() {
           aria-labelledby="discover-heading"
           className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8"
         >
-          <div className="mx-auto max-w-2xl text-center">
+          <ScrollReveal className="mx-auto max-w-2xl text-center">
             <h2
               id="discover-heading"
               className="font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl"
@@ -832,48 +996,54 @@ export function LandingPage() {
             </h2>
             <p className="mt-2.5 text-sm font-medium text-slate-600">
               {isProfessor
-                ? 'Filter curriculum templates by level and engineering track, then customize them in Course Studio.'
-                : 'Filter by experience level and engineering track to jump straight into the right course.'}
+                ? 'Filter curriculum templates by level and subject track, then customize them in Course Studio.'
+                : 'Filter by experience level and subject track to jump straight into the right course.'}
             </p>
-          </div>
+          </ScrollReveal>
 
           {/* Tier 1: Centered Horizontal Pill Tabs (Outside Main Container) */}
-          <div
-            role="tablist"
-            aria-label="Filter courses by experience level"
-            className="mt-8 flex flex-wrap items-center justify-center gap-2"
-          >
-            {LANDING_LEVELS.map((lvl) => {
-              const active = selectedLevel === lvl;
-              return (
-                <button
-                  key={lvl}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  data-testid={`level-pill-${lvl.toLowerCase()}`}
-                  onClick={() => setSelectedLevel(lvl)}
-                  className={`rounded-full px-4 py-1.5 font-display text-xs font-bold transition ${
-                    active
-                      ? isProfessor
-                        ? 'border-b-2 border-[#5B21B6] bg-[#7C3AED] text-white shadow-sm'
-                        : 'border-b-2 border-[#1899D6] bg-[#1CB0F6] text-white shadow-sm'
-                      : 'border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
-                  }`}
-                >
-                  {lvl}
-                </button>
-              );
-            })}
-          </div>
+          <ScrollReveal delay={0.06} y={18}>
+            <div
+              role="tablist"
+              aria-label="Filter courses by experience level"
+              className="mt-8 flex flex-wrap items-center justify-center gap-2"
+            >
+              {LANDING_LEVELS.map((lvl) => {
+                const active = selectedLevel === lvl;
+                return (
+                  <button
+                    key={lvl}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    data-testid={`level-pill-${lvl.toLowerCase()}`}
+                    onClick={() => setSelectedLevel(lvl)}
+                    className={`rounded-full px-4 py-1.5 font-display text-xs font-bold transition ${
+                      active
+                        ? isProfessor
+                          ? 'border-b-2 border-[#5B21B6] bg-[#7C3AED] text-white shadow-sm'
+                          : 'border-b-2 border-[#1899D6] bg-[#1CB0F6] text-white shadow-sm'
+                        : 'border-2 border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                    }`}
+                  >
+                    {lvl}
+                  </button>
+                );
+              })}
+            </div>
+          </ScrollReveal>
 
           {/* Main Tactile Rounded Outer Frame: Left Vertical Track Rail + Right Recessed Carousel */}
-          <div className="mt-6 rounded-3xl border-2 border-slate-200 bg-white p-4 shadow-[0_6px_0_rgba(148,163,184,0.2)] sm:p-6">
+          <ScrollReveal
+            delay={0.1}
+            y={28}
+            className="mt-6 rounded-3xl border-2 border-slate-200 bg-white p-4 shadow-[0_6px_0_rgba(148,163,184,0.2)] sm:p-6"
+          >
             <div className="grid gap-6 lg:grid-cols-[240px_1fr]">
               {/* Tier 2: Vertical Category Rail (Desktop) -> Horizontal Scrollable Chip Row (Mobile) */}
               <div
                 role="tablist"
-                aria-label="Filter courses by engineering track"
+                aria-label="Filter courses by subject track"
                 className="ef-no-scrollbar flex gap-2 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0"
               >
                 {LANDING_TRACKS.map((track) => {
@@ -1003,7 +1173,7 @@ export function LandingPage() {
                 </div>
               </div>
             </div>
-          </div>
+          </ScrollReveal>
 
           {/* Quiet Centered Fallback Catalog Link */}
           <p className="mt-6 text-center text-xs font-semibold text-slate-500">
@@ -1127,6 +1297,30 @@ export function LandingPage() {
               </div>
             </motion.div>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Tactile Floating Back-to-Top Game Pill */}
+      <AnimatePresence>
+        {showBackToTop && (
+          <motion.button
+            type="button"
+            initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0, y: 18, scale: 0.9 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.9 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 24 }}
+            onClick={() =>
+              window.scrollTo({ top: 0, behavior: prefersReducedMotion ? 'auto' : 'smooth' })
+            }
+            aria-label="Back to top"
+            className={`fixed bottom-6 right-5 z-30 flex h-11 w-11 items-center justify-center rounded-2xl border-2 border-b-4 bg-white/95 shadow-lg backdrop-blur-sm transition hover:-translate-y-0.5 active:translate-y-0.5 ${
+              isProfessor
+                ? 'border-indigo-200 border-b-indigo-300 text-indigo-700 hover:bg-indigo-50'
+                : 'border-sky-200 border-b-sky-300 text-[#0056D2] hover:bg-sky-50'
+            }`}
+          >
+            <ArrowUp className="h-4 w-4" aria-hidden="true" />
+          </motion.button>
         )}
       </AnimatePresence>
     </div>

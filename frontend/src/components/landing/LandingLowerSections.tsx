@@ -11,7 +11,6 @@ import {
   Flame,
   Gamepad2,
   GitBranch,
-  Globe,
   GraduationCap,
   Layers,
   Radar,
@@ -30,7 +29,9 @@ import {
   LANDING_TESTIMONIALS,
   type LandingRole,
 } from '../../data/landingCatalog';
-import { AnimatedBackdrop } from '../ui/AnimatedBackdrop';
+import { SkyArchipelagoBackdrop } from '../ui/SkyArchipelagoBackdrop';
+import { GameTrailerSection } from './GameTrailerSection';
+import { ScrollParallax, ScrollReveal, StaggerGroup, StaggerItem } from './ScrollReveal';
 
 interface PillarItem {
   id: 'pillar-1' | 'pillar-2' | 'pillar-3';
@@ -46,7 +47,7 @@ const STUDENT_PILLARS: PillarItem[] = [
     id: 'pillar-1',
     title: 'Interactive Skill Tree & Daily Quests',
     description:
-      'Unlock prerequisite nodes in sequence, earn XP and coins, maintain your study streak, and claim 7-day rolling rewards as you master each engineering track.',
+      'Unlock prerequisite nodes in sequence, earn XP and coins, maintain your study streak, and claim 7-day rolling rewards as you master each learning track.',
     icon: GitBranch,
     accentBg: 'bg-emerald-50 border-emerald-200',
     accentText: 'text-emerald-700',
@@ -214,7 +215,7 @@ function ShowcaseStage({
         <div className="rounded-2xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50 via-white to-sky-50 p-5">
           <div className="flex items-center justify-between">
             <span className="font-display text-sm font-bold text-slate-900">
-              ENSA · 4th-Year Software Engineering
+              Cohort G2 · Computer Science &amp; Applied Sciences
             </span>
             <span className="font-mono text-[11px] font-bold text-indigo-700">142 Learners</span>
           </div>
@@ -409,9 +410,9 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
           iconColor: 'text-[#0056D2]',
         },
         {
-          title: 'Bilingual EN / FR faculty workspace',
-          desc: 'Teach international cohorts seamlessly with instant English/French switching and saved preferences.',
-          icon: Globe,
+          title: 'Live virtual classrooms & attendance',
+          desc: 'Host interactive Jitsi lectures with one click and record student attendance automatically.',
+          icon: Video,
           bg: 'from-emerald-50 to-teal-50 border-emerald-200/80',
           iconColor: 'text-emerald-600',
         },
@@ -439,9 +440,9 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
           iconColor: 'text-amber-600',
         },
         {
-          title: 'Learn seamlessly in English or French',
-          desc: 'Toggle the full interface, courses, and academic terminology between EN and FR in one click with saved preferences.',
-          icon: Globe,
+          title: 'Earn verifiable certificates of mastery',
+          desc: 'Graduate from any track with a signed PDF certificate that employers and schools can verify in one click.',
+          icon: Award,
           bg: 'from-violet-50 to-indigo-50 border-violet-200/80',
           iconColor: 'text-violet-600',
         },
@@ -449,13 +450,16 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
 
   return (
     <>
+      {/* 4.5. CINEMATIC GAME TRAILER: PATHS, CHAPTER BOSSES, GAUNTLET & FINAL BOSS */}
+      <GameTrailerSection role={role} />
+
       {/* 5. INTERACTIVE SHOWCASE: EXCLUSIVE 3-CARD ACCORDION + CROSSFADING STAGE */}
       <section
         id="platform-showcase"
         aria-labelledby="showcase-heading"
         className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8"
       >
-        <div className="mx-auto max-w-2xl text-center">
+        <ScrollReveal className="mx-auto max-w-2xl text-center">
           <h2
             id="showcase-heading"
             className="font-display text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl"
@@ -482,75 +486,84 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
-        </div>
+        </ScrollReveal>
 
         {/* Desktop: Left 3-card exclusive accordion + Right flexible crossfade stage */}
         <div className="mt-12 hidden gap-6 lg:grid lg:grid-cols-[360px_1fr] lg:items-stretch">
-          <div role="tablist" aria-label="EduFlow core pillars" className="flex flex-col gap-3">
-            {pillars.map((pillar) => {
-              const Icon = pillar.icon;
-              const isSelected = activePillar === pillar.id;
-              return (
-                <button
-                  key={pillar.id}
-                  id={`pillar-tab-${pillar.id}`}
-                  type="button"
-                  role="tab"
-                  aria-selected={isSelected}
-                  aria-controls={`pillar-panel-${pillar.id}`}
-                  onClick={() => setActivePillar(pillar.id)}
-                  className={`rounded-3xl border-2 p-4 text-left transition ${
-                    isSelected
-                      ? isProfessor
-                        ? 'border-indigo-300 bg-white shadow-[0_5px_0_rgba(99,102,241,0.16)]'
-                        : 'border-sky-300 bg-white shadow-[0_5px_0_rgba(14,165,233,0.16)]'
-                      : 'border-slate-200/90 bg-slate-50/80 hover:bg-white'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 ${pillar.accentBg} ${pillar.accentText}`}
+          <StaggerGroup key={`pillars-${role}`} staggerDelay={0.08} className="flex flex-col gap-3">
+            <div role="tablist" aria-label="EduFlow core pillars" className="flex flex-col gap-3">
+              {pillars.map((pillar) => {
+                const Icon = pillar.icon;
+                const isSelected = activePillar === pillar.id;
+                return (
+                  <StaggerItem key={pillar.id} y={18}>
+                    <button
+                      id={`pillar-tab-${pillar.id}`}
+                      type="button"
+                      role="tab"
+                      aria-selected={isSelected}
+                      aria-controls={`pillar-panel-${pillar.id}`}
+                      onClick={() => setActivePillar(pillar.id)}
+                      className={`w-full rounded-3xl border-2 p-4 text-left transition ${
+                        isSelected
+                          ? isProfessor
+                            ? 'border-indigo-300 bg-white shadow-[0_5px_0_rgba(99,102,241,0.16)]'
+                            : 'border-sky-300 bg-white shadow-[0_5px_0_rgba(14,165,233,0.16)]'
+                          : 'border-slate-200/90 bg-slate-50/80 hover:bg-white'
+                      }`}
                     >
-                      <Icon className="h-4 w-4" aria-hidden="true" />
-                    </span>
-                    <span className="font-display text-sm font-bold text-slate-900">
-                      {pillar.title}
-                    </span>
-                  </div>
-                  {isSelected && (
-                    <motion.p
-                      initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      transition={{ duration: 0.2 }}
-                      className="mt-3 pl-12 text-xs leading-relaxed text-slate-600"
-                    >
-                      {pillar.description}
-                    </motion.p>
-                  )}
-                </button>
-              );
-            })}
-          </div>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border-2 ${pillar.accentBg} ${pillar.accentText}`}
+                        >
+                          <Icon className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="font-display text-sm font-bold text-slate-900">
+                          {pillar.title}
+                        </span>
+                      </div>
+                      {isSelected && (
+                        <motion.p
+                          initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
+                          animate={{ opacity: 1, height: 'auto' }}
+                          transition={{ duration: 0.2 }}
+                          className="mt-3 pl-12 text-xs leading-relaxed text-slate-600"
+                        >
+                          {pillar.description}
+                        </motion.p>
+                      )}
+                    </button>
+                  </StaggerItem>
+                );
+              })}
+            </div>
+          </StaggerGroup>
 
-          <div
-            id={`pillar-panel-${activePillar}`}
-            role="tabpanel"
-            aria-labelledby={`pillar-tab-${activePillar}`}
+          <ScrollReveal
+            delay={0.1}
+            y={22}
             className="min-h-[300px] overflow-hidden rounded-3xl border-2 border-slate-200 bg-white shadow-[0_6px_0_rgba(148,163,184,0.2)]"
           >
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={`${role}-${activePillar}`}
-                initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
-                transition={{ duration: 0.22 }}
-                className="h-full"
-              >
-                <ShowcaseStage activeId={activePillar} isProfessor={isProfessor} />
-              </motion.div>
-            </AnimatePresence>
-          </div>
+            <div
+              id={`pillar-panel-${activePillar}`}
+              role="tabpanel"
+              aria-labelledby={`pillar-tab-${activePillar}`}
+              className="h-full"
+            >
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`${role}-${activePillar}`}
+                  initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? undefined : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.22 }}
+                  className="h-full"
+                >
+                  <ShowcaseStage activeId={activePillar} isProfessor={isProfessor} />
+                </motion.div>
+              </AnimatePresence>
+            </div>
+          </ScrollReveal>
         </div>
 
         {/* Mobile / Tablet: Stage on top + 3 horizontal swipeable cards with visible copy underneath */}
@@ -600,7 +613,7 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
         aria-labelledby="features-grid-heading"
         className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8"
       >
-        <div className="mx-auto max-w-xl text-center">
+        <ScrollReveal className="mx-auto max-w-xl text-center">
           <h2
             id="features-grid-heading"
             className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
@@ -612,31 +625,30 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
           <p className="mt-2.5 text-sm font-medium text-slate-600">
             Zero clutter, instant switching, and resilience built into every interaction.
           </p>
-        </div>
+        </ScrollReveal>
 
-        <div className="mt-10 grid gap-5 sm:grid-cols-2">
+        <StaggerGroup key={`features-${role}`} staggerDelay={0.08} className="mt-10 grid gap-5 sm:grid-cols-2">
           {featureGridCards.map((feat) => {
             const Icon = feat.icon;
             return (
-              <article
-                key={feat.title}
-                className="flex flex-col overflow-hidden rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-[0_5px_0_rgba(148,163,184,0.18)] transition hover:-translate-y-0.5 hover:shadow-md"
-              >
-                <div
-                  className={`flex h-32 items-center justify-center rounded-2xl border-2 bg-gradient-to-br ${feat.bg}`}
-                >
-                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-white bg-white shadow-sm">
-                    <Icon className={`h-7 w-7 ${feat.iconColor}`} aria-hidden="true" />
+              <StaggerItem key={feat.title} y={24} className="h-full">
+                <article className="group flex h-full flex-col overflow-hidden rounded-3xl border-2 border-slate-200 bg-white p-5 shadow-[0_5px_0_rgba(148,163,184,0.18)] transition hover:-translate-y-1 hover:shadow-[0_8px_0_rgba(148,163,184,0.22)]">
+                  <div
+                    className={`flex h-32 items-center justify-center rounded-2xl border-2 bg-gradient-to-br ${feat.bg}`}
+                  >
+                    <div className="flex h-14 w-14 items-center justify-center rounded-2xl border-2 border-white bg-white shadow-sm transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-3">
+                      <Icon className={`h-7 w-7 ${feat.iconColor}`} aria-hidden="true" />
+                    </div>
                   </div>
-                </div>
-                <h3 className="mt-4 font-display text-base font-bold text-slate-900">
-                  {feat.title}
-                </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{feat.desc}</p>
-              </article>
+                  <h3 className="mt-4 font-display text-base font-bold text-slate-900">
+                    {feat.title}
+                  </h3>
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">{feat.desc}</p>
+                </article>
+              </StaggerItem>
             );
           })}
-        </div>
+        </StaggerGroup>
       </section>
 
       {/* 7. LAYERED SOCIAL PROOF: ASYMMETRIC HEADER + MONOCHROME TICKER + ALTERNATING CAROUSEL */}
@@ -644,13 +656,13 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
         aria-labelledby="social-proof-heading"
         className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8"
       >
-        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+        <ScrollReveal className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
           <div className="max-w-xl">
             <h2
               id="social-proof-heading"
               className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl"
             >
-              Trusted by engineering learners and faculty
+              Trusted by learners and faculty everywhere
             </h2>
             <p className="mt-2 text-sm font-medium text-slate-600">
               Built on proven enterprise open-source standards and engineered for real university cohorts.
@@ -669,7 +681,7 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
               Learner · Instructor · Proctor · Manager · Admin
             </p>
           </div>
-        </div>
+        </ScrollReveal>
 
         {/* Continuous Monochrome Ecosystem Ticker with Soft Edge Fades */}
         <div className="ef-marquee-wrap relative mt-10 overflow-hidden py-3">
@@ -729,61 +741,59 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
           </div>
 
           {/* Desktop 3-slot alternating row */}
-          <div className="hidden gap-5 md:grid md:grid-cols-3">
+          <StaggerGroup staggerDelay={0.08} className="hidden gap-5 md:grid md:grid-cols-3">
             {visibleTestimonials.map((item) =>
               item.kind === 'quote' ? (
-                <article
-                  key={item.id}
-                  className="flex flex-col justify-between rounded-3xl border-2 border-slate-200 bg-white p-6 shadow-[0_5px_0_rgba(148,163,184,0.16)]"
-                >
-                  <div>
-                    <div className="flex gap-0.5 text-amber-400" aria-label="5 out of 5 stars">
-                      {Array.from({ length: item.rating ?? 5 }).map((_, i) => (
-                        <Star key={i} className="h-3.5 w-3.5 fill-amber-400" />
-                      ))}
-                    </div>
-                    <p className="mt-4 text-sm leading-relaxed text-slate-700">“{item.quote}”</p>
-                  </div>
-                  <div className="mt-6 flex items-center gap-3">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 font-display text-xs font-bold text-sky-800">
-                      {item.initials}
-                    </span>
+                <StaggerItem key={item.id} y={20} className="h-full">
+                  <article className="flex h-full flex-col justify-between rounded-3xl border-2 border-slate-200 bg-white p-6 shadow-[0_5px_0_rgba(148,163,184,0.16)] transition hover:-translate-y-0.5">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{item.author}</p>
-                      <p className="text-[11px] text-slate-500">{item.handle}</p>
+                      <div className="flex gap-0.5 text-amber-400" aria-label="5 out of 5 stars">
+                        {Array.from({ length: item.rating ?? 5 }).map((_, i) => (
+                          <Star key={i} className="h-3.5 w-3.5 fill-amber-400" />
+                        ))}
+                      </div>
+                      <p className="mt-4 text-sm leading-relaxed text-slate-700">“{item.quote}”</p>
                     </div>
-                  </div>
-                </article>
+                    <div className="mt-6 flex items-center gap-3">
+                      <span className="flex h-9 w-9 items-center justify-center rounded-full bg-sky-100 font-display text-xs font-bold text-sky-800">
+                        {item.initials}
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{item.author}</p>
+                        <p className="text-[11px] text-slate-500">{item.handle}</p>
+                      </div>
+                    </div>
+                  </article>
+                </StaggerItem>
               ) : (
-                <article
-                  key={item.id}
-                  className="flex flex-col justify-between rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-sky-50/60 p-6 shadow-[0_5px_0_rgba(99,102,241,0.14)]"
-                >
-                  <div>
-                    <span className="inline-block rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-800">
-                      {item.storyTag}
-                    </span>
-                    <h3 className="mt-3 font-display text-base font-bold text-slate-900">
-                      {item.outcomeHeadline}
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-slate-600">“{item.quote}”</p>
-                  </div>
-                  <div className="mt-5 flex items-center justify-between border-t border-indigo-100 pt-3">
+                <StaggerItem key={item.id} y={20} className="h-full">
+                  <article className="flex h-full flex-col justify-between rounded-3xl border-2 border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-sky-50/60 p-6 shadow-[0_5px_0_rgba(99,102,241,0.14)] transition hover:-translate-y-0.5">
                     <div>
-                      <p className="text-xs font-bold text-slate-900">{item.author}</p>
-                      <p className="text-[11px] text-slate-500">{item.handle}</p>
+                      <span className="inline-block rounded-full bg-indigo-100 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-indigo-800">
+                        {item.storyTag}
+                      </span>
+                      <h3 className="mt-3 font-display text-base font-bold text-slate-900">
+                        {item.outcomeHeadline}
+                      </h3>
+                      <p className="mt-2 text-xs leading-relaxed text-slate-600">“{item.quote}”</p>
                     </div>
-                    <Link
-                      to={signupPath}
-                      className="inline-flex items-center gap-1 text-xs font-bold text-[#0056D2] hover:underline"
-                    >
-                      Explore <ArrowRight className="h-3 w-3" />
-                    </Link>
-                  </div>
-                </article>
+                    <div className="mt-5 flex items-center justify-between border-t border-indigo-100 pt-3">
+                      <div>
+                        <p className="text-xs font-bold text-slate-900">{item.author}</p>
+                        <p className="text-[11px] text-slate-500">{item.handle}</p>
+                      </div>
+                      <Link
+                        to={signupPath}
+                        className="inline-flex items-center gap-1 text-xs font-bold text-[#0056D2] hover:underline"
+                      >
+                        Explore <ArrowRight className="h-3 w-3" />
+                      </Link>
+                    </div>
+                  </article>
+                </StaggerItem>
               )
             )}
-          </div>
+          </StaggerGroup>
 
           {/* Desktop pill pagination dots */}
           <div className="mt-5 hidden justify-center gap-1.5 md:flex">
@@ -856,7 +866,10 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
         className="mx-auto max-w-6xl space-y-6 px-4 py-12 sm:px-6 lg:px-8"
       >
         {/* Promo 1: Professors & Instructors */}
-        <div className="relative overflow-hidden rounded-3xl border-2 border-indigo-200 bg-indigo-50/60 shadow-[0_6px_0_rgba(99,102,241,0.14)]">
+        <ScrollReveal
+          y={28}
+          className="relative overflow-hidden rounded-3xl border-2 border-indigo-200 bg-indigo-50/60 shadow-[0_6px_0_rgba(99,102,241,0.14)]"
+        >
           <span className="inline-block rounded-br-2xl bg-[#7C3AED] px-4 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider text-white">
             For Professors & Instructors
           </span>
@@ -900,7 +913,7 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
               </p>
             </div>
 
-            <div className="lg:col-span-5">
+            <ScrollParallax offset={16} className="lg:col-span-5">
               <div className="rounded-2xl border-2 border-indigo-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center justify-between border-b border-slate-100 pb-2.5">
                   <span className="font-display text-xs font-bold text-slate-900">
@@ -921,12 +934,16 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
                   </div>
                 </div>
               </div>
-            </div>
+            </ScrollParallax>
           </div>
-        </div>
+        </ScrollReveal>
 
         {/* Promo 2: Establishments & Institutions */}
-        <div className="relative overflow-hidden rounded-3xl border-2 border-sky-200 bg-sky-50/60 shadow-[0_6px_0_rgba(14,165,233,0.14)]">
+        <ScrollReveal
+          delay={0.08}
+          y={28}
+          className="relative overflow-hidden rounded-3xl border-2 border-sky-200 bg-sky-50/60 shadow-[0_6px_0_rgba(14,165,233,0.14)]"
+        >
           <span className="inline-block rounded-br-2xl bg-[#1CB0F6] px-4 py-1.5 font-display text-[11px] font-extrabold uppercase tracking-wider text-white">
             For Establishments & Universities
           </span>
@@ -937,7 +954,7 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
                 Multi-establishment isolation with verifiable academic credentials
               </h3>
               <p className="mt-2 text-sm font-medium text-slate-600">
-                Built for ENSA cohorts, engineering schools, and multi-campus deployments.
+                Built for universities, academies, independent educators, and multi-campus deployments.
               </p>
               <ul className="mt-4 space-y-2 text-xs font-semibold text-slate-700">
                 <li className="flex items-center gap-2">
@@ -964,7 +981,7 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
               </div>
             </div>
 
-            <div className="lg:col-span-5">
+            <ScrollParallax offset={16} className="lg:col-span-5">
               <div className="rounded-2xl border-2 border-sky-200 bg-white p-4 shadow-sm">
                 <div className="flex items-center gap-2 border-b border-slate-100 pb-2.5">
                   <Building2 className="h-4 w-4 text-[#0056D2]" />
@@ -983,9 +1000,9 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
                   </div>
                 </div>
               </div>
-            </div>
+            </ScrollParallax>
           </div>
-        </div>
+        </ScrollReveal>
       </section>
 
       {/* 9. CRISP DAYLIGHT SKY / SLATE CLOSING CTA BANNER */}
@@ -996,26 +1013,23 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
             : 'border-sky-200 from-sky-200 via-sky-100 to-emerald-100'
         }`}
       >
-        <AnimatedBackdrop variant="login" accent={role} />
+        <SkyArchipelagoBackdrop accent={role} variant="hero" />
 
         <div className="relative z-10 mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8 lg:py-20">
-          <div
+          <ScrollReveal
+            y={30}
+            scale={0.94}
             className={`rounded-3xl border-2 bg-white/95 p-8 text-center backdrop-blur-sm sm:p-12 ${
               isProfessor
                 ? 'border-indigo-200 shadow-[0_8px_0_rgba(99,102,241,0.22)]'
                 : 'border-sky-200 shadow-[0_8px_0_rgba(14,165,233,0.18)]'
             }`}
           >
-            <motion.h2
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.4 }}
-              className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl"
-            >
+            <h2 className="font-display text-3xl font-extrabold tracking-tight text-slate-900 sm:text-4xl">
               {isProfessor
-                ? 'Ready to launch your next engineering cohort?'
+                ? 'Ready to launch your next cohort?'
                 : 'Ready to enter your EduFlow world?'}
-            </motion.h2>
+            </h2>
             <p className="mx-auto mt-3 max-w-xl text-sm font-medium text-slate-600 sm:text-base">
               {isProfessor
                 ? 'Create your faculty account or sign in to Course Studio — zero setup friction required.'
@@ -1040,7 +1054,7 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
                 {isProfessor ? 'Professor Login' : 'Log in'}
               </Link>
             </div>
-          </div>
+          </ScrollReveal>
         </div>
       </section>
 
@@ -1123,7 +1137,7 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
                   </li>
                   <li>
                     <Link to={loginPath} className="transition hover:text-[#0056D2]">
-                      Bilingual EN / FR
+                      Offline-Safe Exams
                     </Link>
                   </li>
                 </ul>
@@ -1145,10 +1159,10 @@ export default function LandingLowerSections({ role = 'student' }: { role?: Land
                 <span className="font-display text-lg font-extrabold text-slate-900">EduFlow</span>
               </div>
               <p className="mt-3 text-xs font-medium leading-relaxed text-slate-600">
-                Enterprise academic & game-style e-learning platform engineered for modern computer science cohorts.
+                Academic &amp; game-style e-learning platform built for modern learners and educators.
               </p>
               <p className="mt-2 text-[11px] font-semibold text-slate-500">
-                ENSA Engineering Project · 2026
+                EduFlow Learning Platform · 2026
               </p>
             </div>
           </div>

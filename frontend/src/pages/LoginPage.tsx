@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { AnimatedBackdrop } from '../components/ui/AnimatedBackdrop';
+import { SkyArchipelagoBackdrop } from '../components/ui/SkyArchipelagoBackdrop';
 import { GameButton } from '../components/ui/GameButton';
 import { useAuth } from '../context/AuthContext';
 import { useCloudTransition } from '../context/CloudTransitionContext';
@@ -98,28 +99,11 @@ export function LoginPage() {
           : 'relative flex min-h-screen flex-col items-center justify-center bg-[#F5F7FA] px-4 py-10'
       }
     >
-      {/* Live Animated Sky / Aurora / Floating Particles Backdrop */}
-      <AnimatedBackdrop variant="login" accent={isGameSkin ? portalRole : 'classic'} />
-
-      {/* Illustrated Sky / Floating Island Backdrop (Game Skin) */}
-      {isGameSkin && (
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div className="ef-orb-drift-a absolute left-12 top-14 h-28 w-28 rounded-full bg-amber-200/80 blur-xl" />
-          <svg
-            viewBox="0 0 1440 320"
-            preserveAspectRatio="none"
-            className="ef-hill-sway absolute bottom-0 left-[-2%] h-44 w-[104%] opacity-90"
-          >
-            <path
-              fill={isProfessor ? '#C7D2FE' : '#BBF7D0'}
-              d="M0,224L60,208C120,192,240,160,360,170.7C480,181,600,235,720,234.7C840,235,960,181,1080,170.7C1200,160,1320,192,1380,208L1440,224L1440,320L0,320Z"
-            />
-            <path
-              fill={isProfessor ? '#A5B4FC' : '#86EFAC'}
-              d="M0,256L80,245.3C160,235,320,213,480,218.7C640,224,800,256,960,250.7C1120,245,1280,203,1360,181.3L1440,160L1440,320L0,320Z"
-            />
-          </svg>
-        </div>
+      {/* Unified Luminous Sky Archipelago (Game Skin) or Classic Calm Backdrop */}
+      {isGameSkin ? (
+        <SkyArchipelagoBackdrop accent={portalRole} variant="auth" />
+      ) : (
+        <AnimatedBackdrop variant="login" accent="classic" />
       )}
 
       {/* Top-Left Back to Home Link */}

@@ -52,20 +52,29 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Idempotent & reconciling development data seeder for the clean 6-course testing catalog:
- * 1. Algorithm Fundamentals (ALGO101)
- * 2. C - Programming Fundamentals (C101)
- * 3. Java - Programming Fundamentals (JAVA101)
- * 4. Python - Programming Fundamentals (PY101)
- * 5. SQL (SQL101)
- * 6. PL/SQL (PLSQL101 — seeded with 5 chapters × 5 steps + bosses in Phase3DevDataSeeder)
+ * Idempotent & reconciling development data seeder for a 12-course testing Skill Tree DAG.
+ * STRICTLY FOR DEV/TESTING (`eduflow.seed.enabled=true` in application-dev.yml; disabled in prod).
  *
- * Compound PL/SQL Prerequisite:
- *   (ALGO101 OR C101 OR JAVA101 OR PY101) AND SQL101
+ * Semester 1 — Programming & SQL Foundations:
+ *   1. Algorithm Fundamentals (ALGO101)
+ *   2. C - Programming Fundamentals (C101)
+ *   3. Java - Programming Fundamentals (JAVA101)
+ *   4. Python - Programming Fundamentals (PY101)
+ *   5. SQL (SQL101)
+ * Semester 2 — Core Systems & Databases:
+ *   6. PL/SQL (PLSQL101) — (ALGO101 OR C101 OR JAVA101 OR PY101) AND SQL101
+ *   7. Data Structures & Graph Algorithms (DS201) — ALGO101 AND (C101 OR JAVA101 OR PY101)
+ *   8. Spring Boot 3 & REST APIs (SPRING201) — JAVA101 AND SQL101
+ *   9. Operating Systems & Networking (SYS201) — C101
+ * Semester 3 — Specializations:
+ *   10. Applied Machine Learning (ML301) — PY101 AND DS201
+ *   11. Distributed Systems & Microservices (DIST301) — SPRING201 AND SYS201
+ * Semester 4 — Capstone:
+ *   12. Cloud Architecture Capstone (CAP401) — (DIST301 OR ML301) AND PLSQL101
  *
  * Two Learner Test Accounts:
- * - Advanced Test Learner (learner@eduflow.dev): passed all 5 prerequisites, NOT PL/SQL (ready to play).
- * - Fresh Test Learner (fresh@eduflow.dev): completed NONE (PL/SQL strictly locked).
+ * - Advanced Test Learner (learner@eduflow.dev): passed all 5 Sem 1 prerequisites; Sem 2 UNLOCKED, Sem 3–4 LOCKED.
+ * - Fresh Test Learner (fresh@eduflow.dev): completed NONE (all Sem 2–4 strictly locked).
  */
 @Component
 @Order(1)
@@ -76,7 +85,9 @@ public class DevDataSeeder implements ApplicationRunner {
     public static final String DEV_PASSWORD = "EduFlow2026!";
 
     public static final Set<String> CANONICAL_COURSE_KEYS = Set.of(
-            "ALGO101", "C101", "JAVA101", "PY101", "SQL101", "PLSQL101"
+            "ALGO101", "C101", "JAVA101", "PY101", "SQL101",
+            "PLSQL101", "DS201", "SPRING201", "SYS201",
+            "ML301", "DIST301", "CAP401"
     );
 
     private final EstablishmentRepository establishmentRepository;
@@ -190,7 +201,9 @@ public class DevDataSeeder implements ApplicationRunner {
                 ));
 
         Semester sem1 = ensureSemester(mainEst.getId(), csDiplomaV1.getId(), "S1-FOUNDATIONS", "Semester 1 — Programming & SQL Foundations", 1);
-        Semester sem2 = ensureSemester(mainEst.getId(), csDiplomaV1.getId(), "S2-ADVANCED-DB", "Semester 2 — Advanced Procedural Databases", 2);
+        Semester sem2 = ensureSemester(mainEst.getId(), csDiplomaV1.getId(), "S2-ADVANCED-DB", "Semester 2 — Core Systems & Databases", 2);
+        Semester sem3 = ensureSemester(mainEst.getId(), csDiplomaV1.getId(), "S3-SPECIALIZATIONS", "Semester 3 — Specializations", 3);
+        Semester sem4 = ensureSemester(mainEst.getId(), csDiplomaV1.getId(), "S4-CAPSTONE", "Semester 4 — Capstone", 4);
 
         // 1. Algorithm Fundamentals
         Course algo = ensureCourse(
@@ -318,8 +331,156 @@ public class DevDataSeeder implements ApplicationRunner {
         plsql.setPrerequisiteRuleJson(jsonCodec.writePrerequisiteRule(plsqlRule));
         courseRepository.save(plsql);
 
+        // 7. Data Structures & Graph Algorithms (Sem 2): ALGO101 AND (C101 OR JAVA101 OR PY101)
+        PrerequisiteRule dsRule = new AndRule(List.of(
+                new ActivityCompletedRule("ALGO101", "Algorithm Fundamentals"),
+                new OrRule(List.of(
+                        new ActivityCompletedRule("C101", "C - Programming Fundamentals"),
+                        new ActivityCompletedRule("JAVA101", "Java - Programming Fundamentals"),
+                        new ActivityCompletedRule("PY101", "Python - Programming Fundamentals")
+                ))
+        ));
+        Course dsCourse = ensureCourse(
+                mainEst.getId(), sem2.getId(), "DS201", 1, "DS-201",
+                "Data Structures & Graph Algorithms",
+                "Balanced trees, heaps, shortest-path graph algorithms, union-find, and dynamic programming.",
+                "en", PublicationStatus.PUBLISHED, 60, "DS2026",
+                GamificationConfig.fullGame(), dsRule, instructor.getId()
+        );
+        CourseModule dsMod = ensureModule(mainEst.getId(), dsCourse.getId(), "DS201-M1", "Trees, Heaps & Graphs", "Master non-linear data structures and shortest paths.", 1, null);
+        ensureLesson(mainEst.getId(), dsMod.getId(), "DS201-L1", "Balanced Trees & Priority Queues",
+                "## Logarithmic Structures\nKeep lookups fast under heavy updates with AVL/Red-Black trees and binary heaps.",
+                LessonType.VIDEO, 25, 1080,
+                List.of("AVL trees maintain balance factor in [-1, 1].", "Binary heaps support O(log n) insert and extract-min.", "Heaps power Dijkstra's shortest-path algorithm."),
+                1, null);
+        ensureLesson(mainEst.getId(), dsMod.getId(), "DS201-L2", "Dijkstra, MST & Dynamic Programming",
+                "## Graph Optimization\nSolve weighted shortest paths, minimum spanning trees, and overlapping subproblems.",
+                LessonType.PRACTICE, 30, 0,
+                List.of("Dijkstra requires non-negative edge weights.", "Kruskal uses Union-Find with path compression.", "Memoization turns exponential recursion into polynomial DP."),
+                2, null);
+
+        // 8. Spring Boot 3 & REST APIs (Sem 2): JAVA101 AND SQL101
+        PrerequisiteRule springRule = new AndRule(List.of(
+                new ActivityCompletedRule("JAVA101", "Java - Programming Fundamentals"),
+                new ActivityCompletedRule("SQL101", "SQL")
+        ));
+        Course springCourse = ensureCourse(
+                mainEst.getId(), sem2.getId(), "SPRING201", 1, "SPR-201",
+                "Spring Boot 3 & REST APIs",
+                "Build production REST services with Spring Boot 3, Spring Data JPA, validation, and JWT security.",
+                "en", PublicationStatus.PUBLISHED, 60, "SPRING2026",
+                GamificationConfig.fullGame(), springRule, instructor.getId()
+        );
+        CourseModule springMod = ensureModule(mainEst.getId(), springCourse.getId(), "SPRING201-M1", "REST Controllers, JPA & Security", "Design clean, layered backend APIs.", 1, null);
+        ensureLesson(mainEst.getId(), springMod.getId(), "SPRING201-L1", "Layered Services & DTO Validation",
+                "## Clean API Design\nSeparate controllers, transactional services, and immutable record DTOs.",
+                LessonType.VIDEO, 25, 1120,
+                List.of("Use Java records with Jakarta Validation for API contracts.", "Keep controllers thin and delegate business rules to services.", "Return consistent RFC 7807 ProblemDetail errors."),
+                1, null);
+        ensureLesson(mainEst.getId(), springMod.getId(), "SPRING201-L2", "Spring Data JPA & Stateless JWT",
+                "## Persistence & Auth\nAvoid N+1 queries and protect routes using stateless JWT filter chains.",
+                LessonType.PRACTICE, 30, 0,
+                List.of("Prefer JOIN FETCH or projections to prevent N+1 queries.", "Keep API sessions stateless with short-lived access tokens.", "Enforce RBAC authorization checks at the service boundary."),
+                2, null);
+
+        // 9. Operating Systems & Networking (Sem 2): C101
+        PrerequisiteRule sysRule = new ActivityCompletedRule("C101", "C - Programming Fundamentals");
+        Course sysCourse = ensureCourse(
+                mainEst.getId(), sem2.getId(), "SYS201", 1, "SYS-201",
+                "Operating Systems & Networking",
+                "Processes, threads, virtual memory, POSIX sockets, TCP/IP, and concurrency primitives.",
+                "en", PublicationStatus.PUBLISHED, 60, "SYS2026",
+                GamificationConfig.fullGame(), sysRule, instructor.getId()
+        );
+        CourseModule sysMod = ensureModule(mainEst.getId(), sysCourse.getId(), "SYS201-M1", "Concurrency & Network Protocols", "Understand how software runs on OS kernels and networks.", 1, null);
+        ensureLesson(mainEst.getId(), sysMod.getId(), "SYS201-L1", "Processes, Threads & Synchronization",
+                "## Kernel Concurrency\nPrevent race conditions and deadlocks with mutexes, semaphores, and condition variables.",
+                LessonType.ARTICLE, 25, 0,
+                List.of("Threads share heap memory while processes have isolated address spaces.", "Always acquire multiple locks in a consistent global order.", "Condition variables avoid wasteful busy-waiting loops."),
+                1, null);
+        ensureLesson(mainEst.getId(), sysMod.getId(), "SYS201-L2", "TCP/IP, HTTP & POSIX Sockets",
+                "## Networked Systems\nTrace packet flow from socket APIs through TLS and HTTP/2.",
+                LessonType.PRACTICE, 25, 0,
+                List.of("TCP provides ordered, reliable byte streams via 3-way handshake.", "Use non-blocking I/O or thread pools to handle concurrent clients.", "Always design timeouts and retries for unreliable networks."),
+                2, null);
+
+        // 10. Applied Machine Learning (Sem 3): PY101 AND DS201
+        PrerequisiteRule mlRule = new AndRule(List.of(
+                new ActivityCompletedRule("PY101", "Python - Programming Fundamentals"),
+                new ActivityCompletedRule("DS201", "Data Structures & Graph Algorithms")
+        ));
+        Course mlCourse = ensureCourse(
+                mainEst.getId(), sem3.getId(), "ML301", 1, "ML-301",
+                "Applied Machine Learning",
+                "Supervised learning, feature pipelines, evaluation metrics, regularization, and neural networks.",
+                "en", PublicationStatus.PUBLISHED, 60, "ML2026",
+                GamificationConfig.fullGame(), mlRule, instructor.getId()
+        );
+        CourseModule mlMod = ensureModule(mainEst.getId(), mlCourse.getId(), "ML301-M1", "Models, Pipelines & Evaluation", "Train and evaluate trustworthy ML models.", 1, null);
+        ensureLesson(mainEst.getId(), mlMod.getId(), "ML301-L1", "Regression, Classification & Metrics",
+                "## Model Evaluation\nChoose the right metric (F1, ROC-AUC, RMSE) and prevent data leakage.",
+                LessonType.VIDEO, 25, 1020,
+                List.of("Always split train/validation/test before fitting scalers.", "Accuracy misleads on heavily imbalanced datasets.", "Cross-validation gives more reliable generalization estimates."),
+                1, null);
+        ensureLesson(mainEst.getId(), mlMod.getId(), "ML301-L2", "Regularization & Tree Ensembles",
+                "## Bias-Variance Tradeoff\nBalance overfitting and underfitting with L1/L2 penalties and gradient boosting.",
+                LessonType.PRACTICE, 30, 0,
+                List.of("L1 regularization encourages sparse feature weights.", "Random Forests reduce variance via bagging.", "Gradient boosting corrects residual errors iteratively."),
+                2, null);
+
+        // 11. Distributed Systems & Microservices (Sem 3): SPRING201 AND SYS201
+        PrerequisiteRule distRule = new AndRule(List.of(
+                new ActivityCompletedRule("SPRING201", "Spring Boot 3 & REST APIs"),
+                new ActivityCompletedRule("SYS201", "Operating Systems & Networking")
+        ));
+        Course distCourse = ensureCourse(
+                mainEst.getId(), sem3.getId(), "DIST301", 1, "DIST-301",
+                "Distributed Systems & Microservices",
+                "Consensus, replication, idempotency, circuit breakers, event streaming, and observability.",
+                "en", PublicationStatus.PUBLISHED, 60, "DIST2026",
+                GamificationConfig.fullGame(), distRule, instructor.getId()
+        );
+        CourseModule distMod = ensureModule(mainEst.getId(), distCourse.getId(), "DIST301-M1", "Resilience & Consensus", "Build fault-tolerant distributed backends.", 1, null);
+        ensureLesson(mainEst.getId(), distMod.getId(), "DIST301-L1", "Idempotency, Retries & Circuit Breakers",
+                "## Failure Isolation\nStop cascading failures using timeouts, exponential backoff, and circuit breakers.",
+                LessonType.ARTICLE, 25, 0,
+                List.of("Network calls can succeed on the server while timing out on the client.", "Use idempotency keys to make retries safe.", "Circuit breakers fail fast when downstream health degrades."),
+                1, null);
+        ensureLesson(mainEst.getId(), distMod.getId(), "DIST301-L2", "Replication, CAP & Event-Driven Flows",
+                "## Data Consistency\nReason clearly about consistency vs availability during network partitions.",
+                LessonType.VIDEO, 30, 1200,
+                List.of("During a partition, systems trade off consistency against availability.", "Outbox patterns keep database writes and events atomic.", "Distributed tracing correlates latency across microservices."),
+                2, null);
+
+        // 12. Cloud Architecture Capstone (Sem 4): (DIST301 OR ML301) AND PLSQL101
+        PrerequisiteRule capRule = new AndRule(List.of(
+                new OrRule(List.of(
+                        new ActivityCompletedRule("DIST301", "Distributed Systems & Microservices"),
+                        new ActivityCompletedRule("ML301", "Applied Machine Learning")
+                )),
+                new ActivityCompletedRule("PLSQL101", "PL/SQL")
+        ));
+        Course capCourse = ensureCourse(
+                mainEst.getId(), sem4.getId(), "CAP401", 1, "CAP-401",
+                "Cloud Architecture Capstone",
+                "Design, containerize, monitor, and load-test an end-to-end production system.",
+                "en", PublicationStatus.PUBLISHED, 40, "CAP2026",
+                GamificationConfig.fullGame(), capRule, instructor.getId()
+        );
+        CourseModule capMod = ensureModule(mainEst.getId(), capCourse.getId(), "CAP401-M1", "Production Launch & Verification", "Ship resilient architectures with full telemetry.", 1, null);
+        ensureLesson(mainEst.getId(), capMod.getId(), "CAP401-L1", "Containers, CI/CD & Observability",
+                "## Operational Readiness\nAutomate builds, expose health probes, and monitor SLOs with dashboards.",
+                LessonType.ARTICLE, 30, 0,
+                List.of("Keep container images minimal, pinned, and non-root.", "Track latency, error rate, traffic, and saturation.", "Zero-downtime rollouts depend on backward-compatible migrations."),
+                1, null);
+        ensureLesson(mainEst.getId(), capMod.getId(), "CAP401-L2", "Load Testing & Architecture Defense",
+                "## Final Validation\nStress-test critical flows under peak traffic and present trade-offs clearly.",
+                LessonType.PRACTICE, 35, 0,
+                List.of("Benchmark realistic concurrency patterns with k6.", "Eliminate single points of failure before launch.", "Document rollback and disaster-recovery runbooks."),
+                2, null);
+
         // Seed Advanced Test Learner (learner@eduflow.dev):
-        // Passed/completed ALL 5 prerequisite courses, NOT PL/SQL (so PL/SQL is unlocked & ready to play)
+        // Passed/completed ALL 5 Sem 1 prerequisite courses -> Sem 2 courses are UNLOCKED, Sem 3–4 are LOCKED.
         seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), algo, List.of(algoL1, algoL2), 90.0);
         seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), cCourse, List.of(cL1, cL2), 86.0);
         seedCompletedCourse(mainEst.getId(), advancedLearner.getId(), groupA.getId(), javaCourse, List.of(javaL1, javaL2), 92.0);
@@ -329,9 +490,9 @@ public class DevDataSeeder implements ApplicationRunner {
         ensureEnrollment(mainEst.getId(), advancedLearner.getId(), plsql.getId(), groupA.getId(), EnrollmentSource.INDIVIDUAL, EnrollmentStatus.ACTIVE);
 
         // Fresh Test Learner (fresh@eduflow.dev):
-        // Has completed NONE of the courses — PL/SQL stays strictly LOCKED until SQL + 1 fundamentals course are passed!
+        // Has completed NONE of the courses — all Sem 2–4 courses stay strictly LOCKED!
 
-        log.info("EduFlow clean 6-course catalog & test accounts reconciled successfully.");
+        log.info("EduFlow dev/testing 12-course skill tree DAG & test accounts reconciled successfully.");
     }
 
     private void seedCompletedCourse(UUID estId, UUID learnerId, UUID groupId, Course course, List<Lesson> lessons, double score) {

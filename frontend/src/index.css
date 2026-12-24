@@ -36,6 +36,12 @@
     direction: ltr;
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
   body {
     background-color: var(--ef-bg);
     background-image: var(--ef-bg-accent);

@@ -228,7 +228,7 @@ export const LANDING_TESTIMONIALS: TestimonialItem[] = [
 ];
 
 export const ECOSYSTEM_MARKS = [
-  'ENSA Engineering',
+  'EduFlow Academy',
   'Java 21',
   'Spring Boot 3',
   'React + TypeScript',
